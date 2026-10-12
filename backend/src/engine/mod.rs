@@ -1,6 +1,7 @@
 //! Pure synchronous game engine boundary; implementation arrives in later tasks.
 
 pub mod bounds;
+pub mod chips;
 pub mod errors;
 pub mod ids;
 pub mod lifecycle;
