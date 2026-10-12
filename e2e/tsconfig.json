@@ -1,0 +1,9 @@
+{
+  "extends": "../frontend/tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "typeRoots": ["../frontend/node_modules/@types"],
+    "paths": { "@playwright/test": ["../frontend/node_modules/@playwright/test"] }
+  },
+  "include": ["*.ts"]
+}
