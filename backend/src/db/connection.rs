@@ -1,4 +1,4 @@
-use std::{path::Path, time::Duration};
+use std::{collections::BTreeMap, path::Path, time::Duration};
 
 use sqlx::{
     ConnectOptions, SqlitePool,
@@ -121,6 +121,13 @@ pub fn validate_sqlite_version(version: &str) -> Result<(), DatabaseError> {
 }
 
 async fn validate_schema(pool: &SqlitePool) -> Result<(), DatabaseError> {
+    let mut transaction = pool.begin().await?;
+    let definitions: Vec<(String, String)> = sqlx::query_as(
+        "SELECT name, sql FROM sqlite_schema WHERE sql IS NOT NULL AND name != '_sqlx_migrations' AND name NOT GLOB 'sqlite_*'",
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
+    let mut stored: BTreeMap<_, _> = definitions.into_iter().collect();
     for definition in SCHEMA
         .split(';')
         .map(str::trim)
@@ -133,23 +140,22 @@ async fn validate_schema(pool: &SqlitePool) -> Result<(), DatabaseError> {
                 .ok_or_else(|| DatabaseError::InvalidSchema {
                     object: "embedded schema".to_owned(),
                 })?;
-        let stored: Option<String> =
-            sqlx::query_scalar("SELECT sql FROM sqlite_schema WHERE name = ?")
-                .bind(object)
-                .fetch_optional(pool)
-                .await?;
         if stored
+            .remove(object)
             .as_deref()
-            .map(|sql| sql.split_whitespace().collect::<Vec<_>>())
-            != Some(definition.split_whitespace().collect())
+            .map(|sql| sql.replace("\r\n", "\n"))
+            != Some(definition.replace("\r\n", "\n"))
         {
             return Err(DatabaseError::InvalidSchema {
                 object: object.to_owned(),
             });
         }
     }
+    if let Some(object) = stored.into_keys().next() {
+        return Err(DatabaseError::InvalidSchema { object });
+    }
     let integrity: String = sqlx::query_scalar("PRAGMA quick_check")
-        .fetch_one(pool)
+        .fetch_one(&mut *transaction)
         .await?;
     if integrity != "ok" {
         return Err(DatabaseError::InvalidSchema {
@@ -157,7 +163,7 @@ async fn validate_schema(pool: &SqlitePool) -> Result<(), DatabaseError> {
         });
     }
     if sqlx::query("PRAGMA foreign_key_check")
-        .fetch_optional(pool)
+        .fetch_optional(&mut *transaction)
         .await?
         .is_some()
     {
@@ -165,5 +171,6 @@ async fn validate_schema(pool: &SqlitePool) -> Result<(), DatabaseError> {
             object: "foreign_key_check".to_owned(),
         });
     }
+    transaction.commit().await?;
     Ok(())
 }
