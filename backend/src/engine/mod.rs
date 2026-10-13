@@ -5,6 +5,7 @@ pub mod errors;
 pub mod ids;
 pub mod lifecycle;
 pub mod money;
+pub mod nlhe;
 pub mod outcome;
 pub mod participants;
 pub mod settlement;

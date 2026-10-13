@@ -1,0 +1,4 @@
+//! No-limit Texas Hold'em is the only production game.
+//!
+//! Dealing, betting, settlement and recipient projections are implemented in their
+//! owning tasks against `super::traits::GameEngine`; no placeholder game is run.
