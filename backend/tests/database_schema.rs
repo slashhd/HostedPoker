@@ -162,6 +162,37 @@ fn unsafe_sqlite_versions_are_rejected() {
     }
 }
 
+#[tokio::test]
+async fn persistent_integer_boundaries_survive_reopening() -> TestResult {
+    let temporary = TemporaryDatabase::new()?;
+    let database = Database::open(&temporary.path()).await?;
+    let maximum = u64::try_from(i64::MAX)?;
+    sqlx::query("INSERT INTO users VALUES (?, ?, 'alice', '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', 'Alice')")
+        .bind("00000000-0000-0000-0000-000000000001")
+        .bind("00000000-0000-0000-0000-000000000002")
+        .execute(database.pool()).await?;
+    sqlx::query(
+        "INSERT INTO user_stats (user_id, hands_played, chips_won, chips_lost) VALUES (?, ?, ?, ?)",
+    )
+    .bind("00000000-0000-0000-0000-000000000001")
+    .bind(counter_to_integer(Counter::new(maximum))?)
+    .bind(chips_to_integer(ChipAmount::new(maximum)?)?)
+    .bind(counter_to_integer(Counter::new(9_007_199_254_740_993))?)
+    .execute(database.pool())
+    .await?;
+    database.pool().close().await;
+
+    let reopened = Database::open(&temporary.path()).await?;
+    let stored: (i64, i64, i64) =
+        sqlx::query_as("SELECT hands_played, chips_won, chips_lost FROM user_stats")
+            .fetch_one(reopened.pool())
+            .await?;
+
+    assert_eq!(stored, (i64::MAX, i64::MAX, 9_007_199_254_740_993));
+    reopened.pool().close().await;
+    Ok(())
+}
+
 #[test]
 fn persistence_conversions_preserve_integer_boundaries_without_truncation() -> TestResult {
     let maximum = u64::try_from(i64::MAX)?;
