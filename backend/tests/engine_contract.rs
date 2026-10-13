@@ -3,6 +3,9 @@
 #[path = "support/engine.rs"]
 mod support;
 
+#[path = "support/adapter_contract.rs"]
+mod adapter_contract;
+
 #[path = "support/award_contract.rs"]
 mod award_contract;
 
