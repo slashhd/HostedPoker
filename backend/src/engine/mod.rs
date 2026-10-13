@@ -3,8 +3,10 @@
 pub mod bounds;
 pub mod errors;
 pub mod ids;
+pub mod lifecycle;
 pub mod money;
 pub mod outcome;
 pub mod participants;
 pub mod settlement;
+pub mod traits;
 pub mod types;
