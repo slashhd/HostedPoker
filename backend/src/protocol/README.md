@@ -1,0 +1,51 @@
+# Version-One Transport Contract
+
+Regenerate from the repository root:
+
+```text
+cargo run --locked --manifest-path backend/Cargo.toml --example export_protocol
+cargo test --locked --manifest-path backend/Cargo.toml --test protocol_contract
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
+```
+
+`dto`, `events` and `errors` are explicit transport types. The generator walks
+only these types, not authoritative engine state. Schemars 1.2.1 produces JSON
+Schema Draft 7; ts-rs 12.0.1 produces branded, deeply readonly TypeScript types.
+Sorted declarations and fixed fixtures make output deterministic. Generated
+files use LF even on Windows; the generated-folder Biome configuration disables
+only reformatting, not linting or TypeScript checking. Do not hand-edit artifacts.
+
+Every message has `protocolVersion: 1` and a `type` discriminator. Both Rust
+request parsers and the frontend validators report `PROTOCOL_MISMATCH` for an
+unsupported numeric major version, otherwise `INVALID_MESSAGE` for malformed
+input. Unknown fields are rejected at every object level. Nullable fields are
+required and use explicit JSON `null`; for example, automatic payment sends
+`paymentSelection: null`. `toAmount` is the total current-street commitment,
+not the additional debit.
+
+Public identity values are canonical lowercase hyphenated UUIDs, not credentials.
+The authenticated principal is supplied outside client commands. Chips, signed
+per-hand net results, counters and revisions are canonical decimal strings with
+checked domain limits. Counts are bounded u32 JSON numbers. Frontend consumers
+may convert validated exact strings with `BigInt`, never `Number`.
+
+Use `frontend/src/types/protocol.ts` to parse decoded JSON of type `unknown` into
+generated types. Ajv 8.20.0 validates without coercion, default insertion or field
+removal. Invalid payloads are not echoed in validation errors. Endpoint routing,
+authorization, password policy, room cross-field validation and message-size
+limits belong to their respective service/transport boundaries, not this DTO layer.
+
+`RoomAdapter<E>` must receive `Engine::View` only after recipient projection.
+There is no engine-state serializer or blanket conversion to `RoomSnapshot`.
+Public seats have no hole-card fields; private cards exist only in the recipient
+view and approved showdown reveals. Actual reveal timing and durable settlement
+publication remain engine/actor responsibilities. `room_updated.changeKind`
+distinguishes ordinary coalescible `state_changed` from critical FIFO
+`hand_completed` and `hand_started` events.
+
+The committed JSON fixtures are serialization boundary vectors, not playable
+room configurations. They intentionally include values above JavaScript's safe
+integer range and above normal room buy-in limits. The `fixture-only` CSRF value
+and `fixture-only-password` strings are synthetic examples, never usable sessions
+or application credentials.
