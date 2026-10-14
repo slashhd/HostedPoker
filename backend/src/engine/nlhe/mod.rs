@@ -4,3 +4,4 @@
 //! owning tasks against `super::traits::GameEngine`; no placeholder game is run.
 
 pub mod deck;
+pub mod evaluator;
