@@ -1,6 +1,7 @@
 //! Public hand-start, membership and forced-contribution contracts.
 
 mod hand_lifecycle {
+    mod failures;
     pub mod fixtures;
 }
 
