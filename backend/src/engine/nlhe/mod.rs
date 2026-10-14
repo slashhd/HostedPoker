@@ -7,3 +7,4 @@ pub mod deal;
 pub mod deck;
 pub mod evaluator;
 pub mod seating;
+pub mod state;
