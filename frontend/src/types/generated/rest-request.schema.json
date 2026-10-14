@@ -1,0 +1,534 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RestRequest",
+  "description": "Versioned JSON mutation bodies; endpoint adapters enforce the matching variant.",
+  "oneOf": [
+    {
+      "description": "Wire variant `Register`.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "description": "Wire field `display_name`.",
+          "type": "string"
+        },
+        "password": {
+          "description": "Wire field `password`.",
+          "type": "string"
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "register"
+        },
+        "username": {
+          "description": "Wire field `username`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "username",
+        "displayName",
+        "password"
+      ]
+    },
+    {
+      "description": "Wire variant `Login`.",
+      "type": "object",
+      "properties": {
+        "password": {
+          "description": "Wire field `password`.",
+          "type": "string"
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "login"
+        },
+        "username": {
+          "description": "Wire field `username`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "username",
+        "password"
+      ]
+    },
+    {
+      "description": "Wire variant `Guest`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "guest"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion"
+      ]
+    },
+    {
+      "description": "Wire variant `Logout`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "logout"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion"
+      ]
+    },
+    {
+      "description": "Wire variant `CreateRoom`.",
+      "type": "object",
+      "properties": {
+        "commandId": {
+          "description": "Wire field `command_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommandId"
+            }
+          ]
+        },
+        "password": {
+          "description": "Wire field `password`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "settings": {
+          "description": "Wire field `settings`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomSettings"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "create_room"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "commandId",
+        "settings",
+        "password"
+      ]
+    },
+    {
+      "description": "Wire variant `JoinRoom`.",
+      "type": "object",
+      "properties": {
+        "buyIn": {
+          "description": "Wire field `buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "commandId": {
+          "description": "Wire field `command_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommandId"
+            }
+          ]
+        },
+        "password": {
+          "description": "Wire field `password`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "roomId": {
+          "description": "Wire field `room_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomId"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "join_room"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "commandId",
+        "roomId",
+        "password",
+        "buyIn"
+      ]
+    },
+    {
+      "description": "Wire variant `JoinByCode`.",
+      "type": "object",
+      "properties": {
+        "buyIn": {
+          "description": "Wire field `buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "code": {
+          "description": "Wire field `code`.",
+          "type": "string"
+        },
+        "commandId": {
+          "description": "Wire field `command_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommandId"
+            }
+          ]
+        },
+        "password": {
+          "description": "Wire field `password`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "join_by_code"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "commandId",
+        "code",
+        "password",
+        "buyIn"
+      ]
+    }
+  ],
+  "definitions": {
+    "ChipAmount": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807))$"
+    },
+    "ChipCount": {
+      "type": "integer",
+      "maximum": 4294967295,
+      "minimum": 0
+    },
+    "ChipMode": {
+      "description": "Numeric mode has no inventory; custom mode keeps exact admission counts.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Numeric`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "numeric"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Automatic`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "automatic"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Custom`.",
+          "type": "object",
+          "properties": {
+            "startingInventory": {
+              "description": "Wire field `starting_inventory`.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ChipSelection"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "startingInventory"
+          ]
+        }
+      ]
+    },
+    "ChipSelection": {
+      "description": "An exact numeric denomination count, not a stack authority.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Wire field `count`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipCount"
+            }
+          ]
+        },
+        "denomination": {
+          "description": "Wire field `denomination`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "denomination",
+        "count"
+      ]
+    },
+    "CommandId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "ProtocolVersion": {
+      "type": "integer",
+      "maximum": 1,
+      "minimum": 1
+    },
+    "RoomId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "RoomSettings": {
+      "description": "Public settings, never an admission password or hash.",
+      "type": "object",
+      "properties": {
+        "bigBlind": {
+          "description": "Wire field `big_blind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "chipMode": {
+          "description": "Wire field `chip_mode`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipMode"
+            }
+          ]
+        },
+        "maxBuyIn": {
+          "description": "Wire field `max_buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "minBuyIn": {
+          "description": "Wire field `min_buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "name": {
+          "description": "Wire field `name`.",
+          "type": "string"
+        },
+        "seats": {
+          "description": "Wire field `seats`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatCount"
+            }
+          ]
+        },
+        "smallBlind": {
+          "description": "Wire field `small_blind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "startingStack": {
+          "description": "Wire field `starting_stack`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "timer": {
+          "description": "Wire field `timer`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TurnTimer"
+            }
+          ]
+        },
+        "visualsEnabled": {
+          "description": "Wire field `visuals_enabled`.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "seats",
+        "smallBlind",
+        "bigBlind",
+        "startingStack",
+        "minBuyIn",
+        "maxBuyIn",
+        "timer",
+        "chipMode",
+        "visualsEnabled"
+      ]
+    },
+    "SeatCount": {
+      "type": "integer",
+      "maximum": 10,
+      "minimum": 2
+    },
+    "TurnTimer": {
+      "description": "Offered server turn timer durations.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Seconds15`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds15"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Seconds30`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds30"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Seconds60`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds60"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    }
+  }
+}

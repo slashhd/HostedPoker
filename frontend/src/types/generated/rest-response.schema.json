@@ -1,0 +1,1167 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RestResponse",
+  "description": "Versioned safe REST responses; account stats contain no hand secrets.",
+  "oneOf": [
+    {
+      "description": "Wire variant `Session`.",
+      "type": "object",
+      "properties": {
+        "csrfToken": {
+          "description": "Wire field `csrf_token`.",
+          "type": "string"
+        },
+        "identity": {
+          "description": "Wire field `identity`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SessionIdentity"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "session"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "identity",
+        "csrfToken"
+      ]
+    },
+    {
+      "description": "Wire variant `Stats`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "stats": {
+          "description": "Wire field `stats`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LifetimeStats"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "stats"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "stats"
+      ]
+    },
+    {
+      "description": "Wire variant `Rooms`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "Wire field `snapshot`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbySnapshot"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "rooms"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "snapshot"
+      ]
+    },
+    {
+      "description": "Wire variant `JoinedRoom`.",
+      "type": "object",
+      "properties": {
+        "incarnationId": {
+          "description": "Wire field `incarnation_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/IncarnationId"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "roomId": {
+          "description": "Wire field `room_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomId"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "joined_room"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "roomId",
+        "incarnationId"
+      ]
+    },
+    {
+      "description": "Wire variant `LoggedOut`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "logged_out"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion"
+      ]
+    },
+    {
+      "description": "Wire variant `Error`.",
+      "type": "object",
+      "properties": {
+        "error": {
+          "description": "Wire field `error`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolError"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "error"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "error"
+      ]
+    }
+  ],
+  "definitions": {
+    "ChipAmount": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807))$"
+    },
+    "ChipCount": {
+      "type": "integer",
+      "maximum": 4294967295,
+      "minimum": 0
+    },
+    "ChipMode": {
+      "description": "Numeric mode has no inventory; custom mode keeps exact admission counts.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Numeric`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "numeric"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Automatic`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "automatic"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Custom`.",
+          "type": "object",
+          "properties": {
+            "startingInventory": {
+              "description": "Wire field `starting_inventory`.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ChipSelection"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "startingInventory"
+          ]
+        }
+      ]
+    },
+    "ChipSelection": {
+      "description": "An exact numeric denomination count, not a stack authority.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Wire field `count`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipCount"
+            }
+          ]
+        },
+        "denomination": {
+          "description": "Wire field `denomination`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "denomination",
+        "count"
+      ]
+    },
+    "Counter": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615))$"
+    },
+    "IncarnationId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "LifetimeStats": {
+      "description": "Exact committed-hand aggregates; ratios are derived by consumers.",
+      "type": "object",
+      "properties": {
+        "chipsLost": {
+          "description": "Wire field `chips_lost`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
+        "chipsWon": {
+          "description": "Wire field `chips_won`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
+        "handsPlayed": {
+          "description": "Wire field `hands_played`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
+        "handsWon": {
+          "description": "Wire field `hands_won`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
+        "showdownsPlayed": {
+          "description": "Wire field `showdowns_played`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
+        "showdownsWon": {
+          "description": "Wire field `showdowns_won`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "handsPlayed",
+        "handsWon",
+        "showdownsPlayed",
+        "showdownsWon",
+        "chipsWon",
+        "chipsLost"
+      ]
+    },
+    "LobbySnapshot": {
+      "description": "Fresh public room discovery snapshot.",
+      "type": "object",
+      "properties": {
+        "revision": {
+          "description": "Wire field `revision`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Revision"
+            }
+          ]
+        },
+        "rooms": {
+          "description": "Wire field `rooms`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RoomSummary"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "rooms"
+      ]
+    },
+    "OccupiedSeats": {
+      "type": "integer",
+      "maximum": 10,
+      "minimum": 0
+    },
+    "Phase": {
+      "description": "Public progression including the durable settlement gate.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Waiting`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "waiting"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Preflop`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "preflop"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Flop`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "flop"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Turn`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "turn"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `River`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "river"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Settling`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "settling"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `ResultDisplay`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "result_display"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Paused`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "paused"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `PersistenceFailed`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "persistence_failed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Closed`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "closed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "PlayerId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "ProtocolError": {
+      "description": "Stable error vocabulary shared by REST and WebSocket responses.",
+      "oneOf": [
+        {
+          "description": "Wire variant `ProtocolMismatch`.",
+          "type": "object",
+          "properties": {
+            "supportedVersion": {
+              "description": "Wire field `supported_version`.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "PROTOCOL_MISMATCH"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "supportedVersion"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidMessage`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_MESSAGE"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Unauthorized`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "UNAUTHORIZED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Forbidden`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "FORBIDDEN"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `CsrfRejected`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "CSRF_REJECTED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `RoomUnavailable`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ROOM_UNAVAILABLE"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `RoomFull`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ROOM_FULL"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidSettings`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_SETTINGS"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidPassword`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_PASSWORD"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `CommandIdReused`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "COMMAND_ID_REUSED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleIncarnation`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_INCARNATION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleHand`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_HAND"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleTurn`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_TURN"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleRevision`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_REVISION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `IllegalAction`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ILLEGAL_ACTION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InsufficientChips`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INSUFFICIENT_CHIPS"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidPaymentSelection`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_PAYMENT_SELECTION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `SettlementPending`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "SETTLEMENT_PENDING"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `PersistenceFailed`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "PERSISTENCE_FAILED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `RateLimited`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "RATE_LIMITED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Internal`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INTERNAL"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "ProtocolVersion": {
+      "type": "integer",
+      "maximum": 1,
+      "minimum": 1
+    },
+    "Revision": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615))$"
+    },
+    "RoomId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "RoomSettings": {
+      "description": "Public settings, never an admission password or hash.",
+      "type": "object",
+      "properties": {
+        "bigBlind": {
+          "description": "Wire field `big_blind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "chipMode": {
+          "description": "Wire field `chip_mode`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipMode"
+            }
+          ]
+        },
+        "maxBuyIn": {
+          "description": "Wire field `max_buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "minBuyIn": {
+          "description": "Wire field `min_buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "name": {
+          "description": "Wire field `name`.",
+          "type": "string"
+        },
+        "seats": {
+          "description": "Wire field `seats`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatCount"
+            }
+          ]
+        },
+        "smallBlind": {
+          "description": "Wire field `small_blind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "startingStack": {
+          "description": "Wire field `starting_stack`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "timer": {
+          "description": "Wire field `timer`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TurnTimer"
+            }
+          ]
+        },
+        "visualsEnabled": {
+          "description": "Wire field `visuals_enabled`.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "seats",
+        "smallBlind",
+        "bigBlind",
+        "startingStack",
+        "minBuyIn",
+        "maxBuyIn",
+        "timer",
+        "chipMode",
+        "visualsEnabled"
+      ]
+    },
+    "RoomSummary": {
+      "description": "Discoverable public room metadata; protected rooms expose only a locked flag.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Wire field `code`.",
+          "type": "string"
+        },
+        "incarnationId": {
+          "description": "Wire field `incarnation_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/IncarnationId"
+            }
+          ]
+        },
+        "locked": {
+          "description": "Wire field `locked`.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Wire field `name`.",
+          "type": "string"
+        },
+        "occupiedSeats": {
+          "description": "Wire field `occupied_seats`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/OccupiedSeats"
+            }
+          ]
+        },
+        "phase": {
+          "description": "Wire field `phase`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Phase"
+            }
+          ]
+        },
+        "roomId": {
+          "description": "Wire field `room_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomId"
+            }
+          ]
+        },
+        "settings": {
+          "description": "Wire field `settings`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomSettings"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "roomId",
+        "incarnationId",
+        "code",
+        "name",
+        "occupiedSeats",
+        "settings",
+        "locked",
+        "phase"
+      ]
+    },
+    "SeatCount": {
+      "type": "integer",
+      "maximum": 10,
+      "minimum": 2
+    },
+    "SessionIdentity": {
+      "description": "Public session identity, never a credential or client authorization claim.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Bootstrap`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "bootstrap"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Guest`.",
+          "type": "object",
+          "properties": {
+            "displayName": {
+              "description": "Wire field `display_name`.",
+              "type": "string"
+            },
+            "playerId": {
+              "description": "Wire field `player_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/PlayerId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "guest"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "playerId",
+            "displayName"
+          ]
+        },
+        {
+          "description": "Wire variant `Registered`.",
+          "type": "object",
+          "properties": {
+            "displayName": {
+              "description": "Wire field `display_name`.",
+              "type": "string"
+            },
+            "playerId": {
+              "description": "Wire field `player_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/PlayerId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "registered"
+            },
+            "userId": {
+              "description": "Wire field `user_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/UserId"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "playerId",
+            "userId",
+            "displayName"
+          ]
+        }
+      ]
+    },
+    "TurnTimer": {
+      "description": "Offered server turn timer durations.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Seconds15`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds15"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Seconds30`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds30"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Seconds60`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds60"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "UserId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    }
+  }
+}

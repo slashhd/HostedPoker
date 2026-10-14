@@ -1,0 +1,2111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ServerMessage",
+  "description": "Version-one server events; room payloads contain recipient projections only.",
+  "oneOf": [
+    {
+      "description": "Wire variant `Welcome`.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "description": "Wire field `player_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "serverTime": {
+          "description": "Wire field `server_time`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/UnixMillis"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "welcome"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "playerId",
+        "serverTime"
+      ]
+    },
+    {
+      "description": "Wire variant `LobbySnapshot`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "Wire field `snapshot`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbySnapshot"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "lobby_snapshot"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "snapshot"
+      ]
+    },
+    {
+      "description": "Wire variant `LobbyUpdated`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "Wire field `snapshot`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbySnapshot"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "lobby_updated"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "snapshot"
+      ]
+    },
+    {
+      "description": "Wire variant `RoomSnapshot`.",
+      "type": "object",
+      "properties": {
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "Wire field `snapshot`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomSnapshot"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "room_snapshot"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "snapshot"
+      ]
+    },
+    {
+      "description": "Wire variant `RoomUpdated`.",
+      "type": "object",
+      "properties": {
+        "changeKind": {
+          "description": "Wire field `change_kind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChangeKind"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "Wire field `snapshot`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomSnapshot"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "room_updated"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "changeKind",
+        "snapshot"
+      ]
+    },
+    {
+      "description": "Wire variant `CommandResult`.",
+      "type": "object",
+      "properties": {
+        "commandId": {
+          "description": "Wire field `command_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommandId"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "revision": {
+          "description": "Wire field `revision`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Revision"
+            }
+          ]
+        },
+        "status": {
+          "description": "Wire field `status`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/CommandStatus"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "command_result"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "commandId",
+        "revision",
+        "status"
+      ]
+    },
+    {
+      "description": "Wire variant `RoomClosed`.",
+      "type": "object",
+      "properties": {
+        "incarnationId": {
+          "description": "Wire field `incarnation_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/IncarnationId"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "revision": {
+          "description": "Wire field `revision`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Revision"
+            }
+          ]
+        },
+        "roomId": {
+          "description": "Wire field `room_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomId"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "room_closed"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "roomId",
+        "incarnationId",
+        "revision"
+      ]
+    },
+    {
+      "description": "Wire variant `Error`.",
+      "type": "object",
+      "properties": {
+        "error": {
+          "description": "Wire field `error`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolError"
+            }
+          ]
+        },
+        "protocolVersion": {
+          "description": "Wire field `protocol_version`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProtocolVersion"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "const": "error"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "protocolVersion",
+        "error"
+      ]
+    }
+  ],
+  "definitions": {
+    "ChangeKind": {
+      "description": "Room-update routing discriminator; only `state_changed` is coalescible.",
+      "oneOf": [
+        {
+          "description": "Ordinary fresh projection, replaceable by a newer ordinary snapshot.",
+          "type": "string",
+          "const": "state_changed"
+        },
+        {
+          "description": "Durable completion, retained in FIFO order.",
+          "type": "string",
+          "const": "hand_completed"
+        },
+        {
+          "description": "Next hand began, retained in FIFO order.",
+          "type": "string",
+          "const": "hand_started"
+        }
+      ]
+    },
+    "ChipAmount": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807))$"
+    },
+    "ChipCount": {
+      "type": "integer",
+      "maximum": 4294967295,
+      "minimum": 0
+    },
+    "ChipMode": {
+      "description": "Numeric mode has no inventory; custom mode keeps exact admission counts.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Numeric`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "numeric"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Automatic`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "automatic"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Custom`.",
+          "type": "object",
+          "properties": {
+            "startingInventory": {
+              "description": "Wire field `starting_inventory`.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ChipSelection"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "startingInventory"
+          ]
+        }
+      ]
+    },
+    "ChipMovement": {
+      "description": "Presentation-only movements with stable IDs; never balance authority.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Contribution`.",
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "Wire field `amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "movementId": {
+              "description": "Wire field `movement_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/MovementId"
+                }
+              ]
+            },
+            "playerId": {
+              "description": "Wire field `player_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/PlayerId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "contribution"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "movementId",
+            "playerId",
+            "amount"
+          ]
+        },
+        {
+          "description": "Wire variant `Award`.",
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "Wire field `amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "movementId": {
+              "description": "Wire field `movement_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/MovementId"
+                }
+              ]
+            },
+            "playerId": {
+              "description": "Wire field `player_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/PlayerId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "award"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "movementId",
+            "playerId",
+            "amount"
+          ]
+        },
+        {
+          "description": "Wire variant `Refund`.",
+          "type": "object",
+          "properties": {
+            "amount": {
+              "description": "Wire field `amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "movementId": {
+              "description": "Wire field `movement_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/MovementId"
+                }
+              ]
+            },
+            "playerId": {
+              "description": "Wire field `player_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/PlayerId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "refund"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "movementId",
+            "playerId",
+            "amount"
+          ]
+        }
+      ]
+    },
+    "ChipSelection": {
+      "description": "An exact numeric denomination count, not a stack authority.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "Wire field `count`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipCount"
+            }
+          ]
+        },
+        "denomination": {
+          "description": "Wire field `denomination`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "denomination",
+        "count"
+      ]
+    },
+    "CommandId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "CommandStatus": {
+      "description": "A rejection always has a typed error; acceptance never does.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Accepted`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "accepted"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Rejected`.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "description": "Wire field `error`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ProtocolError"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "rejected"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "error"
+          ]
+        }
+      ]
+    },
+    "CommittedResult": {
+      "description": "Published only after durable outcome acknowledgement.",
+      "type": "object",
+      "properties": {
+        "handId": {
+          "description": "Wire field `hand_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HandId"
+            }
+          ]
+        },
+        "players": {
+          "description": "Wire field `players`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PlayerResult"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "handId",
+        "players"
+      ]
+    },
+    "HandId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "IncarnationId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "LegalAction": {
+      "description": "Recipient-only legal actions with total-street betting bounds.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Fold`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "fold"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Check`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "check"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Call`.",
+          "type": "object",
+          "properties": {
+            "debit": {
+              "description": "Wire field `debit`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "call"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "debit"
+          ]
+        },
+        {
+          "description": "Wire variant `Bet`.",
+          "type": "object",
+          "properties": {
+            "maximumToAmount": {
+              "description": "Wire field `maximum_to_amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "minimumToAmount": {
+              "description": "Wire field `minimum_to_amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "bet"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "minimumToAmount",
+            "maximumToAmount"
+          ]
+        },
+        {
+          "description": "Wire variant `Raise`.",
+          "type": "object",
+          "properties": {
+            "maximumToAmount": {
+              "description": "Wire field `maximum_to_amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "minimumToAmount": {
+              "description": "Wire field `minimum_to_amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "raise"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "minimumToAmount",
+            "maximumToAmount"
+          ]
+        },
+        {
+          "description": "Wire variant `AllIn`.",
+          "type": "object",
+          "properties": {
+            "toAmount": {
+              "description": "Wire field `to_amount`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ChipAmount"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "all_in"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "toAmount"
+          ]
+        }
+      ]
+    },
+    "LobbySnapshot": {
+      "description": "Fresh public room discovery snapshot.",
+      "type": "object",
+      "properties": {
+        "revision": {
+          "description": "Wire field `revision`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Revision"
+            }
+          ]
+        },
+        "rooms": {
+          "description": "Wire field `rooms`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RoomSummary"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "rooms"
+      ]
+    },
+    "MovementId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "NetDelta": {
+      "type": "string",
+      "pattern": "^(0|-?([1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807))$"
+    },
+    "OccupiedSeats": {
+      "type": "integer",
+      "maximum": 10,
+      "minimum": 0
+    },
+    "Phase": {
+      "description": "Public progression including the durable settlement gate.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Waiting`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "waiting"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Preflop`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "preflop"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Flop`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "flop"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Turn`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "turn"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `River`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "river"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Settling`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "settling"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `ResultDisplay`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "result_display"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Paused`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "paused"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `PersistenceFailed`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "persistence_failed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Closed`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "closed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "PlayerId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "PlayerResult": {
+      "description": "Public committed result, not a frozen persistence participant record.",
+      "type": "object",
+      "properties": {
+        "award": {
+          "description": "Wire field `award`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "endStack": {
+          "description": "Wire field `end_stack`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "net": {
+          "description": "Wire field `net`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NetDelta"
+            }
+          ]
+        },
+        "playerId": {
+          "description": "Wire field `player_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        },
+        "unmatchedRefund": {
+          "description": "Wire field `unmatched_refund`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "endStack",
+        "net",
+        "award",
+        "unmatchedRefund"
+      ]
+    },
+    "PotView": {
+      "description": "Public pot value and eligibility; visuals never decide awards.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "description": "Wire field `amount`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "eligiblePlayerIds": {
+          "description": "Wire field `eligible_player_ids`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PlayerId"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "amount",
+        "eligiblePlayerIds"
+      ]
+    },
+    "ProtocolError": {
+      "description": "Stable error vocabulary shared by REST and WebSocket responses.",
+      "oneOf": [
+        {
+          "description": "Wire variant `ProtocolMismatch`.",
+          "type": "object",
+          "properties": {
+            "supportedVersion": {
+              "description": "Wire field `supported_version`.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "PROTOCOL_MISMATCH"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "supportedVersion"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidMessage`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_MESSAGE"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Unauthorized`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "UNAUTHORIZED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Forbidden`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "FORBIDDEN"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `CsrfRejected`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "CSRF_REJECTED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `RoomUnavailable`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ROOM_UNAVAILABLE"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `RoomFull`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ROOM_FULL"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidSettings`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_SETTINGS"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidPassword`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_PASSWORD"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `CommandIdReused`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "COMMAND_ID_REUSED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleIncarnation`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_INCARNATION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleHand`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_HAND"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleTurn`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_TURN"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StaleRevision`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "STALE_REVISION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `IllegalAction`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "ILLEGAL_ACTION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InsufficientChips`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INSUFFICIENT_CHIPS"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `InvalidPaymentSelection`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INVALID_PAYMENT_SELECTION"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `SettlementPending`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "SETTLEMENT_PENDING"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `PersistenceFailed`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "PERSISTENCE_FAILED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `RateLimited`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "RATE_LIMITED"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Internal`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "INTERNAL"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "ProtocolVersion": {
+      "type": "integer",
+      "maximum": 1,
+      "minimum": 1
+    },
+    "RecipientView": {
+      "description": "Only the authorized recipient's cards and legal actions.",
+      "type": "object",
+      "properties": {
+        "legalActions": {
+          "description": "Wire field `legal_actions`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LegalAction"
+          }
+        },
+        "ownCards": {
+          "description": "Wire field `own_cards`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VisibleCard"
+          }
+        },
+        "playerId": {
+          "description": "Wire field `player_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "ownCards",
+        "legalActions"
+      ]
+    },
+    "Revision": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615))$"
+    },
+    "RoomId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "RoomSettings": {
+      "description": "Public settings, never an admission password or hash.",
+      "type": "object",
+      "properties": {
+        "bigBlind": {
+          "description": "Wire field `big_blind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "chipMode": {
+          "description": "Wire field `chip_mode`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipMode"
+            }
+          ]
+        },
+        "maxBuyIn": {
+          "description": "Wire field `max_buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "minBuyIn": {
+          "description": "Wire field `min_buy_in`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "name": {
+          "description": "Wire field `name`.",
+          "type": "string"
+        },
+        "seats": {
+          "description": "Wire field `seats`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatCount"
+            }
+          ]
+        },
+        "smallBlind": {
+          "description": "Wire field `small_blind`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "startingStack": {
+          "description": "Wire field `starting_stack`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "timer": {
+          "description": "Wire field `timer`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TurnTimer"
+            }
+          ]
+        },
+        "visualsEnabled": {
+          "description": "Wire field `visuals_enabled`.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "seats",
+        "smallBlind",
+        "bigBlind",
+        "startingStack",
+        "minBuyIn",
+        "maxBuyIn",
+        "timer",
+        "chipMode",
+        "visualsEnabled"
+      ]
+    },
+    "RoomSnapshot": {
+      "description": "Recipient-specific full snapshot produced through `RoomAdapter::project_for`.",
+      "type": "object",
+      "properties": {
+        "adminId": {
+          "description": "Wire field `admin_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        },
+        "board": {
+          "description": "Wire field `board`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VisibleCard"
+          }
+        },
+        "handId": {
+          "description": "Wire field `hand_id`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/HandId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "incarnationId": {
+          "description": "Wire field `incarnation_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/IncarnationId"
+            }
+          ]
+        },
+        "lastResult": {
+          "description": "Wire field `last_result`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CommittedResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "movements": {
+          "description": "Wire field `movements`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ChipMovement"
+          }
+        },
+        "phase": {
+          "description": "Wire field `phase`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Phase"
+            }
+          ]
+        },
+        "pots": {
+          "description": "Wire field `pots`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PotView"
+          }
+        },
+        "recipient": {
+          "description": "Wire field `recipient`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RecipientView"
+            }
+          ]
+        },
+        "revision": {
+          "description": "Wire field `revision`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Revision"
+            }
+          ]
+        },
+        "roomId": {
+          "description": "Wire field `room_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomId"
+            }
+          ]
+        },
+        "seats": {
+          "description": "Wire field `seats`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SeatView"
+          }
+        },
+        "serverTime": {
+          "description": "Wire field `server_time`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/UnixMillis"
+            }
+          ]
+        },
+        "settings": {
+          "description": "Wire field `settings`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomSettings"
+            }
+          ]
+        },
+        "settlement": {
+          "description": "Wire field `settlement`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SettlementStatus"
+            }
+          ]
+        },
+        "showdownReveals": {
+          "description": "Wire field `showdown_reveals`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShowdownReveal"
+          }
+        },
+        "turn": {
+          "description": "Wire field `turn`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/TurnView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "roomId",
+        "incarnationId",
+        "revision",
+        "settings",
+        "adminId",
+        "seats",
+        "board",
+        "pots",
+        "phase",
+        "handId",
+        "turn",
+        "serverTime",
+        "recipient",
+        "showdownReveals",
+        "settlement",
+        "lastResult",
+        "movements"
+      ]
+    },
+    "RoomSummary": {
+      "description": "Discoverable public room metadata; protected rooms expose only a locked flag.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Wire field `code`.",
+          "type": "string"
+        },
+        "incarnationId": {
+          "description": "Wire field `incarnation_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/IncarnationId"
+            }
+          ]
+        },
+        "locked": {
+          "description": "Wire field `locked`.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Wire field `name`.",
+          "type": "string"
+        },
+        "occupiedSeats": {
+          "description": "Wire field `occupied_seats`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/OccupiedSeats"
+            }
+          ]
+        },
+        "phase": {
+          "description": "Wire field `phase`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Phase"
+            }
+          ]
+        },
+        "roomId": {
+          "description": "Wire field `room_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomId"
+            }
+          ]
+        },
+        "settings": {
+          "description": "Wire field `settings`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomSettings"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "roomId",
+        "incarnationId",
+        "code",
+        "name",
+        "occupiedSeats",
+        "settings",
+        "locked",
+        "phase"
+      ]
+    },
+    "SeatCount": {
+      "type": "integer",
+      "maximum": 10,
+      "minimum": 2
+    },
+    "SeatIndex": {
+      "type": "integer",
+      "maximum": 9,
+      "minimum": 0
+    },
+    "SeatStatus": {
+      "description": "Public participation, without any private card payload.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Waiting`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "waiting"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Active`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "active"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Folded`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "folded"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `AllIn`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "all_in"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `SittingOut`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "sitting_out"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "SeatView": {
+      "description": "Public seat with exact canonical balances; no hole cards.",
+      "type": "object",
+      "properties": {
+        "connected": {
+          "description": "Wire field `connected`.",
+          "type": "boolean"
+        },
+        "displayName": {
+          "description": "Wire field `display_name`.",
+          "type": "string"
+        },
+        "guest": {
+          "description": "Wire field `guest`.",
+          "type": "boolean"
+        },
+        "handCommitment": {
+          "description": "Wire field `hand_commitment`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "inventory": {
+          "description": "Wire field `inventory`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/ChipSelection"
+          }
+        },
+        "playerId": {
+          "description": "Wire field `player_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        },
+        "seatIndex": {
+          "description": "Wire field `seat_index`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatIndex"
+            }
+          ]
+        },
+        "stack": {
+          "description": "Wire field `stack`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        },
+        "status": {
+          "description": "Wire field `status`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatStatus"
+            }
+          ]
+        },
+        "streetCommitment": {
+          "description": "Wire field `street_commitment`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ChipAmount"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "seatIndex",
+        "displayName",
+        "guest",
+        "connected",
+        "status",
+        "stack",
+        "streetCommitment",
+        "handCommitment",
+        "inventory"
+      ]
+    },
+    "SettlementStatus": {
+      "description": "Pending settlements cannot carry final awards.",
+      "oneOf": [
+        {
+          "description": "Wire variant `None`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "none"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Pending`.",
+          "type": "object",
+          "properties": {
+            "handId": {
+              "description": "Wire field `hand_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/HandId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "pending"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "handId"
+          ]
+        },
+        {
+          "description": "Wire variant `Failed`.",
+          "type": "object",
+          "properties": {
+            "handId": {
+              "description": "Wire field `hand_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/HandId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "handId"
+          ]
+        },
+        {
+          "description": "Wire variant `Committed`.",
+          "type": "object",
+          "properties": {
+            "handId": {
+              "description": "Wire field `hand_id`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/HandId"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "committed"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "handId"
+          ]
+        }
+      ]
+    },
+    "ShowdownReveal": {
+      "description": "Only an engine-approved post-betting showdown reveal.",
+      "type": "object",
+      "properties": {
+        "cards": {
+          "description": "Wire field `cards`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/VisibleCard"
+          }
+        },
+        "playerId": {
+          "description": "Wire field `player_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "playerId",
+        "cards"
+      ]
+    },
+    "TurnId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "TurnTimer": {
+      "description": "Offered server turn timer durations.",
+      "oneOf": [
+        {
+          "description": "Wire variant `Seconds15`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds15"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Seconds30`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds30"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Seconds60`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "seconds60"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "TurnView": {
+      "description": "Server-owned action opportunity and absolute deadline.",
+      "type": "object",
+      "properties": {
+        "deadline": {
+          "description": "Wire field `deadline`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/UnixMillis"
+            }
+          ]
+        },
+        "playerId": {
+          "description": "Wire field `player_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        },
+        "turnId": {
+          "description": "Wire field `turn_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TurnId"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "turnId",
+        "playerId",
+        "deadline"
+      ]
+    },
+    "UnixMillis": {
+      "type": "string",
+      "pattern": "^(0|([1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615))$"
+    },
+    "VisibleCard": {
+      "type": "string",
+      "pattern": "^[2-9TJQKA][cdhs]$"
+    }
+  }
+}

@@ -1,0 +1,650 @@
+{
+  "client": [
+    {
+      "type": "hello",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "csrfToken": "fixture-only"
+    },
+    {
+      "type": "subscribe_lobby",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006"
+    },
+    {
+      "type": "subscribe_room",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "player_action",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003",
+      "handId": "00000000-0000-0000-0000-000000000004",
+      "turnId": "00000000-0000-0000-0000-000000000005",
+      "action": {
+        "type": "raise",
+        "toAmount": "9007199254740993",
+        "paymentSelection": null
+      }
+    },
+    {
+      "type": "request_snapshot",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "set_sit_out",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003",
+      "sitOut": true
+    },
+    {
+      "type": "leave_room",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "rebuy",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003",
+      "amount": "9007199254740993"
+    },
+    {
+      "type": "start",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "pause",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "resume",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "close",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "update_settings",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003",
+      "settings": {
+        "name": "Contract fixture",
+        "seats": 6,
+        "smallBlind": "10",
+        "bigBlind": "20",
+        "startingStack": "2000",
+        "minBuyIn": "1000",
+        "maxBuyIn": "10000",
+        "timer": {
+          "type": "seconds30"
+        },
+        "chipMode": {
+          "type": "automatic"
+        },
+        "visualsEnabled": true
+      }
+    }
+  ],
+  "server": [
+    {
+      "type": "welcome",
+      "protocolVersion": 1,
+      "playerId": "00000000-0000-0000-0000-000000000001",
+      "serverTime": "1800000000000"
+    },
+    {
+      "type": "lobby_snapshot",
+      "protocolVersion": 1,
+      "snapshot": {
+        "revision": "18446744073709551615",
+        "rooms": []
+      }
+    },
+    {
+      "type": "lobby_updated",
+      "protocolVersion": 1,
+      "snapshot": {
+        "revision": "18446744073709551615",
+        "rooms": []
+      }
+    },
+    {
+      "type": "room_snapshot",
+      "protocolVersion": 1,
+      "snapshot": {
+        "roomId": "00000000-0000-0000-0000-000000000002",
+        "incarnationId": "00000000-0000-0000-0000-000000000003",
+        "revision": "18446744073709551615",
+        "settings": {
+          "name": "Contract fixture",
+          "seats": 6,
+          "smallBlind": "10",
+          "bigBlind": "20",
+          "startingStack": "2000",
+          "minBuyIn": "1000",
+          "maxBuyIn": "10000",
+          "timer": {
+            "type": "seconds30"
+          },
+          "chipMode": {
+            "type": "automatic"
+          },
+          "visualsEnabled": true
+        },
+        "adminId": "00000000-0000-0000-0000-000000000001",
+        "seats": [
+          {
+            "playerId": "00000000-0000-0000-0000-000000000001",
+            "seatIndex": 0,
+            "displayName": "Fixture",
+            "guest": true,
+            "connected": true,
+            "status": {
+              "type": "active"
+            },
+            "stack": "9007199254740993",
+            "streetCommitment": "0",
+            "handCommitment": "0",
+            "inventory": [
+              {
+                "denomination": "1",
+                "count": 20
+              }
+            ]
+          }
+        ],
+        "board": [],
+        "pots": [
+          {
+            "amount": "0",
+            "eligiblePlayerIds": [
+              "00000000-0000-0000-0000-000000000001"
+            ]
+          }
+        ],
+        "phase": {
+          "type": "preflop"
+        },
+        "handId": "00000000-0000-0000-0000-000000000004",
+        "turn": {
+          "turnId": "00000000-0000-0000-0000-000000000005",
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "deadline": "1800000000000"
+        },
+        "serverTime": "1800000000000",
+        "recipient": {
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "ownCards": [
+            "As",
+            "Kh"
+          ],
+          "legalActions": [
+            {
+              "type": "raise",
+              "minimumToAmount": "40",
+              "maximumToAmount": "9007199254740993"
+            }
+          ]
+        },
+        "showdownReveals": [],
+        "settlement": {
+          "type": "none"
+        },
+        "lastResult": null,
+        "movements": []
+      }
+    },
+    {
+      "type": "room_updated",
+      "protocolVersion": 1,
+      "changeKind": "state_changed",
+      "snapshot": {
+        "roomId": "00000000-0000-0000-0000-000000000002",
+        "incarnationId": "00000000-0000-0000-0000-000000000003",
+        "revision": "18446744073709551615",
+        "settings": {
+          "name": "Contract fixture",
+          "seats": 6,
+          "smallBlind": "10",
+          "bigBlind": "20",
+          "startingStack": "2000",
+          "minBuyIn": "1000",
+          "maxBuyIn": "10000",
+          "timer": {
+            "type": "seconds30"
+          },
+          "chipMode": {
+            "type": "automatic"
+          },
+          "visualsEnabled": true
+        },
+        "adminId": "00000000-0000-0000-0000-000000000001",
+        "seats": [
+          {
+            "playerId": "00000000-0000-0000-0000-000000000001",
+            "seatIndex": 0,
+            "displayName": "Fixture",
+            "guest": true,
+            "connected": true,
+            "status": {
+              "type": "active"
+            },
+            "stack": "9007199254740993",
+            "streetCommitment": "0",
+            "handCommitment": "0",
+            "inventory": [
+              {
+                "denomination": "1",
+                "count": 20
+              }
+            ]
+          }
+        ],
+        "board": [],
+        "pots": [
+          {
+            "amount": "0",
+            "eligiblePlayerIds": [
+              "00000000-0000-0000-0000-000000000001"
+            ]
+          }
+        ],
+        "phase": {
+          "type": "preflop"
+        },
+        "handId": "00000000-0000-0000-0000-000000000004",
+        "turn": {
+          "turnId": "00000000-0000-0000-0000-000000000005",
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "deadline": "1800000000000"
+        },
+        "serverTime": "1800000000000",
+        "recipient": {
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "ownCards": [
+            "As",
+            "Kh"
+          ],
+          "legalActions": [
+            {
+              "type": "raise",
+              "minimumToAmount": "40",
+              "maximumToAmount": "9007199254740993"
+            }
+          ]
+        },
+        "showdownReveals": [],
+        "settlement": {
+          "type": "none"
+        },
+        "lastResult": null,
+        "movements": []
+      }
+    },
+    {
+      "type": "command_result",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "revision": "18446744073709551615",
+      "status": {
+        "type": "accepted"
+      }
+    },
+    {
+      "type": "command_result",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "revision": "18446744073709551615",
+      "status": {
+        "type": "rejected",
+        "error": {
+          "type": "STALE_TURN"
+        }
+      }
+    },
+    {
+      "type": "room_closed",
+      "protocolVersion": 1,
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003",
+      "revision": "18446744073709551615"
+    },
+    {
+      "type": "error",
+      "protocolVersion": 1,
+      "error": {
+        "type": "PROTOCOL_MISMATCH",
+        "supportedVersion": 1
+      }
+    },
+    {
+      "type": "room_updated",
+      "protocolVersion": 1,
+      "changeKind": "hand_completed",
+      "snapshot": {
+        "roomId": "00000000-0000-0000-0000-000000000002",
+        "incarnationId": "00000000-0000-0000-0000-000000000003",
+        "revision": "18446744073709551615",
+        "settings": {
+          "name": "Contract fixture",
+          "seats": 6,
+          "smallBlind": "10",
+          "bigBlind": "20",
+          "startingStack": "2000",
+          "minBuyIn": "1000",
+          "maxBuyIn": "10000",
+          "timer": {
+            "type": "seconds30"
+          },
+          "chipMode": {
+            "type": "automatic"
+          },
+          "visualsEnabled": true
+        },
+        "adminId": "00000000-0000-0000-0000-000000000001",
+        "seats": [
+          {
+            "playerId": "00000000-0000-0000-0000-000000000001",
+            "seatIndex": 0,
+            "displayName": "Fixture",
+            "guest": true,
+            "connected": true,
+            "status": {
+              "type": "active"
+            },
+            "stack": "9007199254740993",
+            "streetCommitment": "0",
+            "handCommitment": "0",
+            "inventory": [
+              {
+                "denomination": "1",
+                "count": 20
+              }
+            ]
+          }
+        ],
+        "board": [],
+        "pots": [
+          {
+            "amount": "0",
+            "eligiblePlayerIds": [
+              "00000000-0000-0000-0000-000000000001"
+            ]
+          }
+        ],
+        "phase": {
+          "type": "result_display"
+        },
+        "handId": "00000000-0000-0000-0000-000000000004",
+        "turn": null,
+        "serverTime": "1800000000000",
+        "recipient": {
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "ownCards": [
+            "As",
+            "Kh"
+          ],
+          "legalActions": [
+            {
+              "type": "raise",
+              "minimumToAmount": "40",
+              "maximumToAmount": "9007199254740993"
+            }
+          ]
+        },
+        "showdownReveals": [
+          {
+            "playerId": "00000000-0000-0000-0000-000000000001",
+            "cards": [
+              "As",
+              "Kh"
+            ]
+          }
+        ],
+        "settlement": {
+          "type": "committed",
+          "handId": "00000000-0000-0000-0000-000000000004"
+        },
+        "lastResult": {
+          "handId": "00000000-0000-0000-0000-000000000004",
+          "players": [
+            {
+              "playerId": "00000000-0000-0000-0000-000000000001",
+              "endStack": "9007199254740993",
+              "net": "-9007199254740993",
+              "award": "0",
+              "unmatchedRefund": "0"
+            }
+          ]
+        },
+        "movements": []
+      }
+    },
+    {
+      "type": "room_updated",
+      "protocolVersion": 1,
+      "changeKind": "hand_started",
+      "snapshot": {
+        "roomId": "00000000-0000-0000-0000-000000000002",
+        "incarnationId": "00000000-0000-0000-0000-000000000003",
+        "revision": "18446744073709551615",
+        "settings": {
+          "name": "Contract fixture",
+          "seats": 6,
+          "smallBlind": "10",
+          "bigBlind": "20",
+          "startingStack": "2000",
+          "minBuyIn": "1000",
+          "maxBuyIn": "10000",
+          "timer": {
+            "type": "seconds30"
+          },
+          "chipMode": {
+            "type": "automatic"
+          },
+          "visualsEnabled": true
+        },
+        "adminId": "00000000-0000-0000-0000-000000000001",
+        "seats": [
+          {
+            "playerId": "00000000-0000-0000-0000-000000000001",
+            "seatIndex": 0,
+            "displayName": "Fixture",
+            "guest": true,
+            "connected": true,
+            "status": {
+              "type": "active"
+            },
+            "stack": "9007199254740993",
+            "streetCommitment": "0",
+            "handCommitment": "0",
+            "inventory": [
+              {
+                "denomination": "1",
+                "count": 20
+              }
+            ]
+          }
+        ],
+        "board": [],
+        "pots": [
+          {
+            "amount": "0",
+            "eligiblePlayerIds": [
+              "00000000-0000-0000-0000-000000000001"
+            ]
+          }
+        ],
+        "phase": {
+          "type": "preflop"
+        },
+        "handId": "00000000-0000-0000-0000-000000000004",
+        "turn": {
+          "turnId": "00000000-0000-0000-0000-000000000005",
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "deadline": "1800000000000"
+        },
+        "serverTime": "1800000000000",
+        "recipient": {
+          "playerId": "00000000-0000-0000-0000-000000000001",
+          "ownCards": [
+            "As",
+            "Kh"
+          ],
+          "legalActions": [
+            {
+              "type": "raise",
+              "minimumToAmount": "40",
+              "maximumToAmount": "9007199254740993"
+            }
+          ]
+        },
+        "showdownReveals": [],
+        "settlement": {
+          "type": "none"
+        },
+        "lastResult": null,
+        "movements": []
+      }
+    }
+  ],
+  "restRequest": [
+    {
+      "type": "register",
+      "protocolVersion": 1,
+      "username": "fixture",
+      "displayName": "Fixture",
+      "password": "fixture-only-password"
+    },
+    {
+      "type": "login",
+      "protocolVersion": 1,
+      "username": "fixture",
+      "password": "fixture-only-password"
+    },
+    {
+      "type": "guest",
+      "protocolVersion": 1
+    },
+    {
+      "type": "logout",
+      "protocolVersion": 1
+    },
+    {
+      "type": "create_room",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "settings": {
+        "name": "Contract fixture",
+        "seats": 6,
+        "smallBlind": "10",
+        "bigBlind": "20",
+        "startingStack": "2000",
+        "minBuyIn": "1000",
+        "maxBuyIn": "10000",
+        "timer": {
+          "type": "seconds30"
+        },
+        "chipMode": {
+          "type": "automatic"
+        },
+        "visualsEnabled": true
+      },
+      "password": null
+    },
+    {
+      "type": "join_room",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "password": null,
+      "buyIn": "9007199254740993"
+    },
+    {
+      "type": "join_by_code",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "code": "ABCD2345",
+      "password": null,
+      "buyIn": "9007199254740993"
+    }
+  ],
+  "restResponse": [
+    {
+      "type": "session",
+      "protocolVersion": 1,
+      "identity": {
+        "type": "guest",
+        "playerId": "00000000-0000-0000-0000-000000000001",
+        "displayName": "Guest-fixture"
+      },
+      "csrfToken": "fixture-only"
+    },
+    {
+      "type": "stats",
+      "protocolVersion": 1,
+      "stats": {
+        "handsPlayed": "18446744073709551615",
+        "handsWon": "0",
+        "showdownsPlayed": "1",
+        "showdownsWon": "0",
+        "chipsWon": "9007199254740993",
+        "chipsLost": "0"
+      }
+    },
+    {
+      "type": "rooms",
+      "protocolVersion": 1,
+      "snapshot": {
+        "revision": "18446744073709551615",
+        "rooms": []
+      }
+    },
+    {
+      "type": "joined_room",
+      "protocolVersion": 1,
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003"
+    },
+    {
+      "type": "logged_out",
+      "protocolVersion": 1
+    },
+    {
+      "type": "error",
+      "protocolVersion": 1,
+      "error": {
+        "type": "UNAUTHORIZED"
+      }
+    }
+  ]
+}
