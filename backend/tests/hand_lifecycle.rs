@@ -3,6 +3,7 @@
 mod hand_lifecycle {
     mod failures;
     pub mod fixtures;
+    mod inventory;
 }
 
 use hand_lifecycle::fixtures::*;
