@@ -5,3 +5,4 @@
 
 pub mod deck;
 pub mod evaluator;
+pub mod seating;
