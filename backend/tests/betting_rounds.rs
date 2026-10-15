@@ -1,6 +1,8 @@
 //! Per-player reopening and transactional rejection through the public engine seam.
 
 mod betting_support;
+#[path = "betting_rounds/boundaries.rs"]
+mod boundaries;
 #[path = "betting_rounds/edges.rs"]
 mod edges;
 
