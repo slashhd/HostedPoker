@@ -90,6 +90,23 @@ impl Deal {
         self.street = next;
         Ok(true)
     }
+
+    pub(super) fn runout(&mut self) -> Result<bool, DeckError> {
+        let requested = match self.street {
+            Street::Preflop => 8,
+            Street::Flop => 4,
+            Street::Turn => 2,
+            Street::River => return Ok(false),
+        };
+        if self.deck.remaining() < requested {
+            return Err(DeckError::Exhausted {
+                requested,
+                remaining: self.deck.remaining(),
+            });
+        }
+        while self.advance_street()? {}
+        Ok(true)
+    }
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@ mod hand;
 pub use hand::{HandPlayer, HandState};
 
 use super::{
+    betting::{BettingError, BettingRound, progress},
     deal::Deal,
     deck::{Deck, DeckError},
     seating::{Availability, Positions, SeatIndex, SeatedPlayer, SeatingError},
@@ -69,6 +70,9 @@ pub enum StartError {
     /// Secure entropy or consuming deck failed.
     #[error(transparent)]
     Deck(#[from] DeckError),
+    /// Initial blind-only betting progression failed before publication.
+    #[error(transparent)]
+    Betting(#[from] BettingError),
 }
 
 /// Synchronous table foundation, not yet a `GameEngine` implementation.
@@ -208,12 +212,17 @@ impl NlheState {
             Deck::with_entropy(entropy)?,
             &positions.dealing_order(&active),
         )?;
-        self.hand = Some(HandState {
+        let betting = BettingRound::new(self.config.bounds().big_blind, positions.big_blind());
+        let mut hand = HandState {
             snapshot,
             positions,
             players,
             deal,
-        });
+            betting,
+        };
+        let players = hand.players.clone();
+        progress(&mut hand, players, betting)?;
+        self.hand = Some(hand);
         Ok(())
     }
 

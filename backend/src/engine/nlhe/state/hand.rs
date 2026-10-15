@@ -1,7 +1,8 @@
-//! Frozen hand facts and checked forced contributions.
+//! Frozen hand facts and separate street/whole-hand contribution accounting.
 
 use super::StartError;
 use crate::engine::nlhe::{
+    betting::BettingRound,
     deal::Deal,
     seating::{Positions, SeatIndex, SeatedPlayer},
 };
@@ -12,7 +13,7 @@ use crate::engine::{
     types::PlayerStatus,
 };
 
-/// A dealt player's current chips and forced street/hand contribution.
+/// A dealt player's authoritative chips and retained hand contributions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HandPlayer {
     pub(in crate::engine::nlhe) seat: SeatIndex,
@@ -20,6 +21,7 @@ pub struct HandPlayer {
     pub(in crate::engine::nlhe) stack: ChipAmount,
     pub(in crate::engine::nlhe) inventory: Option<Inventory>,
     pub(in crate::engine::nlhe) committed: ChipAmount,
+    pub(in crate::engine::nlhe) street_committed: ChipAmount,
     pub(in crate::engine::nlhe) status: PlayerStatus,
     pub(in crate::engine::nlhe) last_acted_wager: Option<ChipAmount>,
 }
@@ -32,6 +34,7 @@ impl HandPlayer {
             stack: player.participant().starting_stack(),
             inventory: player.inventory().cloned(),
             committed: ChipAmount::ZERO,
+            street_committed: ChipAmount::ZERO,
             status: PlayerStatus::Active,
             last_acted_wager: None,
         }
@@ -57,6 +60,7 @@ impl HandPlayer {
         self.stack = remaining;
         self.inventory = inventory;
         self.committed = self.committed.checked_add(debit)?;
+        self.street_committed = self.committed;
         if remaining == ChipAmount::ZERO {
             self.status = PlayerStatus::AllIn;
         }
@@ -83,12 +87,17 @@ impl HandPlayer {
     pub const fn inventory(&self) -> Option<&Inventory> {
         self.inventory.as_ref()
     }
-    /// Forced contribution; initially equal to both hand and preflop commitments.
+    /// Whole-hand contribution, including folded and unmatched amounts held for settlement.
     #[must_use]
     pub const fn committed(&self) -> ChipAmount {
         self.committed
     }
-    /// All-in when the forced debit consumed the entire stack.
+    /// Current-street contribution; targets never include earlier streets.
+    #[must_use]
+    pub const fn street_committed(&self) -> ChipAmount {
+        self.street_committed
+    }
+    /// Active, folded, or all-in; folded contributions remain in the hand.
     #[must_use]
     pub const fn status(&self) -> PlayerStatus {
         self.status
@@ -107,9 +116,15 @@ pub struct HandState {
     pub(in crate::engine::nlhe) positions: Positions,
     pub(in crate::engine::nlhe) players: Vec<HandPlayer>,
     pub(in crate::engine::nlhe) deal: Deal,
+    pub(in crate::engine::nlhe) betting: BettingRound,
 }
 
 impl HandState {
+    /// Current authoritative betting state, excluding settlement results.
+    #[must_use]
+    pub const fn betting(&self) -> &BettingRound {
+        &self.betting
+    }
     /// Every dealt principal/user and stack before blinds, in accounting order.
     #[must_use]
     pub const fn snapshot(&self) -> &HandStart {
@@ -139,7 +154,7 @@ impl HandState {
     pub const fn deal(&self) -> &Deal {
         &self.deal
     }
-    /// Exact remaining stacks plus all forced contributions.
+    /// Exact remaining stacks plus all whole-hand contributions.
     /// # Errors
     /// Returns checked money overflow rather than wrapping.
     pub fn total_value(&self) -> Result<ChipAmount, StartError> {
