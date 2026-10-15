@@ -13,6 +13,13 @@ use super::{
 pub struct PayloadHash([u8; 32]);
 
 impl PayloadHash {
+    /// SHA-256 of the exact canonical v1 accounting bytes, shared with storage.
+    #[must_use]
+    pub fn sha256(payload: &[u8]) -> Self {
+        use sha2::{Digest, Sha256};
+        Self(Sha256::digest(payload).into())
+    }
+
     /// Wraps a digest produced by the configured cryptographic hash function.
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 32]) -> Self {
@@ -70,7 +77,7 @@ impl PendingOutcome {
     /// Validates and freezes all results, then hashes their exact canonical bytes.
     /// The trusted composition root supplies one deterministic cryptographic hash
     /// algorithm for all producers and storage consumers, never client input.
-    /// Hash selection/persistence wiring belongs to the storage integration task.
+    /// Production NLHE and storage use [`PayloadHash::sha256`].
     ///
     /// Encoding v1: domain prefix, hand UUID, u64 participant count, then sorted
     /// records of player UUID, optional-user tag/UUID, start/end/award/refund u64
