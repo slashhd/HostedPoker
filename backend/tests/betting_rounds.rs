@@ -5,6 +5,8 @@ mod betting_support;
 mod boundaries;
 #[path = "betting_rounds/edges.rs"]
 mod edges;
+#[path = "betting_rounds/inventory.rs"]
+mod inventory;
 
 use betting_support::*;
 use openholdem_backend::engine::nlhe::betting::{Action, ActionRequest, BettingError};
