@@ -3,6 +3,9 @@
 #[path = "pot_settlement/support.rs"]
 mod support;
 
+#[path = "pot_settlement/edges.rs"]
+mod edges;
+
 use openholdem_backend::engine::{
     errors::EngineError,
     nlhe::{betting::Action, state::HandPreparation},
