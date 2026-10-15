@@ -7,5 +7,6 @@ pub mod betting;
 pub mod deal;
 pub mod deck;
 pub mod evaluator;
+pub mod pots;
 pub mod seating;
 pub mod state;
