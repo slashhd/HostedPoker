@@ -1,7 +1,10 @@
 use super::*;
 use openholdem_backend::engine::money::ChipAmount;
 use openholdem_backend::engine::nlhe::betting::{BettingEnd, BettingPhase};
-use proptest::{prelude::*, test_runner::TestCaseError};
+use proptest::{
+    prelude::*,
+    test_runner::{FileFailurePersistence, TestCaseError},
+};
 
 fn sequence(stacks: &[u64], choices: &[u8]) -> TestResult {
     let mut table = table(stacks)?;
@@ -62,6 +65,11 @@ fn sequence(stacks: &[u64], choices: &[u8]) -> TestResult {
 }
 
 proptest! {
+    #![proptest_config(ProptestConfig {
+        failure_persistence: Some(Box::new(FileFailurePersistence::WithSource("regressions"))),
+        ..ProptestConfig::default()
+    })]
+
     #[test]
     fn generated_actions_conserve_value_reject_atomically_and_terminate(
         stacks in prop::collection::vec(1u64..=10_000, 2..=10),
