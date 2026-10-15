@@ -120,6 +120,16 @@ pub struct HandState {
 }
 
 impl HandState {
+    pub(in crate::engine::nlhe) fn transaction_copy(&self) -> Self {
+        Self {
+            snapshot: self.snapshot.clone(),
+            positions: self.positions,
+            players: self.players.clone(),
+            deal: self.deal.transaction_copy(),
+            betting: self.betting,
+        }
+    }
+
     /// Current authoritative betting state, excluding settlement results.
     #[must_use]
     pub const fn betting(&self) -> &BettingRound {

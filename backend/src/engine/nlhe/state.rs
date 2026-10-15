@@ -1,5 +1,6 @@
 //! Atomic hand starts and next-hand room membership, without an engine stub.
 
+mod completion;
 mod hand;
 pub use hand::{HandPlayer, HandState};
 
@@ -8,12 +9,15 @@ use super::{
     deal::Deal,
     deck::{Deck, DeckError},
     seating::{Availability, Positions, SeatIndex, SeatedPlayer, SeatingError},
+    settlement::{PreparedOutcome, SettlementError},
 };
 use crate::engine::{
     chips::{ChangeTable, ChipConfig, ChipError},
     errors::EngineError,
     ids::HandId,
+    lifecycle::HandLifecycle,
     money::{ChipAmount, MoneyError},
+    outcome::GameOutcome,
     participants::HandStart,
     types::{MAX_ROOM_CIRCULATING_VALUE, SeatCount},
 };
@@ -73,19 +77,23 @@ pub enum StartError {
     /// Initial blind-only betting progression failed before publication.
     #[error(transparent)]
     Betting(#[from] BettingError),
+    /// Immediate blind-only resolution could not prepare exact final inventories.
+    #[error(transparent)]
+    Settlement(#[from] SettlementError),
 }
 
 /// Synchronous table foundation, not yet a `GameEngine` implementation.
 ///
 /// During play, `hand` owns authoritative balances. `seats` retains admission /
-/// next-hand metadata, not a second spendable balance. Settlement integration
-/// must synchronize balances and retain prior positions before permitting start.
+/// next-hand metadata, not a second spendable balance. Exact-identity commit
+/// synchronizes balances and retains prior positions before permitting start.
 #[derive(Debug)]
 pub struct NlheState {
     pub(super) seats: Vec<Option<SeatedPlayer>>,
     pub(super) config: ChipConfig,
     pub(super) hand: Option<HandState>,
     pub(super) previous: Option<Positions>,
+    pub(super) lifecycle: HandLifecycle<PreparedOutcome>,
 }
 
 impl NlheState {
@@ -98,6 +106,7 @@ impl NlheState {
             config,
             hand: None,
             previous,
+            lifecycle: HandLifecycle::default(),
         }
     }
 
@@ -121,10 +130,11 @@ impl NlheState {
         seat: SeatIndex,
         player: Option<SeatedPlayer>,
     ) -> Result<(), StartError> {
-        if self
-            .hand
-            .as_ref()
-            .is_some_and(|hand| hand.players().iter().any(|player| player.seat() == seat))
+        if self.lifecycle.committed().is_none()
+            && self
+                .hand
+                .as_ref()
+                .is_some_and(|hand| hand.players().iter().any(|player| player.seat() == seat))
         {
             return Err(StartError::ParticipantLocked);
         }
@@ -169,8 +179,15 @@ impl NlheState {
         preparation: HandPreparation<'_>,
         entropy: &mut impl TryCryptoRng,
     ) -> Result<(), StartError> {
-        if self.hand.is_some() {
+        if self.hand.is_some() && self.lifecycle.committed().is_none() {
             return Err(StartError::HandInProgress);
+        }
+        if self
+            .lifecycle
+            .committed()
+            .is_some_and(|outcome| outcome.settlement().identity().hand_id() == preparation.hand_id)
+        {
+            return Err(EngineError::HandIdReused.into());
         }
         Self::validate_roster(&self.seats)?;
         let eligible = self
@@ -222,6 +239,13 @@ impl NlheState {
         };
         let players = hand.players.clone();
         progress(&mut hand, players, betting)?;
+        let outcome = PreparedOutcome::at_terminal(&hand, preparation.solvers)?;
+        let mut lifecycle = HandLifecycle::default();
+        lifecycle.start(hand.snapshot.clone())?;
+        if let Some(outcome) = outcome {
+            lifecycle.resolve(outcome)?;
+        }
+        self.lifecycle = lifecycle;
         self.hand = Some(hand);
         Ok(())
     }

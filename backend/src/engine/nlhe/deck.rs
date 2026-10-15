@@ -36,6 +36,13 @@ impl fmt::Debug for Deck {
 }
 
 impl Deck {
+    pub(super) const fn transaction_copy(&self) -> Self {
+        Self {
+            cards: self.cards,
+            cursor: self.cursor,
+        }
+    }
+
     /// Constructs a fresh cryptographically shuffled deck using fallible OS entropy.
     /// # Errors
     /// Returns [`DeckError::EntropyUnavailable`] rather than falling back or panicking.

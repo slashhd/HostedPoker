@@ -13,6 +13,7 @@ use crate::engine::{
     chips::{ChipError, Payment},
     ids::PlayerId,
     money::ChipAmount,
+    nlhe::settlement::PreparedOutcome,
     nlhe::state::NlheState,
     types::PlayerStatus,
 };
@@ -27,7 +28,7 @@ impl NlheState {
         principal: PlayerId,
         request: ActionRequest<'_>,
     ) -> Result<(), BettingError> {
-        let hand = self.hand.as_mut().ok_or(BettingError::NoHand)?;
+        let hand = self.hand.as_ref().ok_or(BettingError::NoHand)?;
         let actor = hand.actor(principal)?;
         let target = legal::Wager::new(hand, actor)?.validate(request.action, actor)?;
         let debit = target.checked_sub(actor.street_committed)?;
@@ -85,6 +86,18 @@ impl NlheState {
             .find(|candidate| candidate.seat == player.seat)
             .ok_or(BettingError::UnknownPlayer)?;
         *destination = player;
-        progress(hand, players, round)
+        let mut candidate = hand.transaction_copy();
+        progress(&mut candidate, players, round)?;
+        let solvers: Vec<_> = request
+            .settlement_solvers
+            .iter()
+            .copied()
+            .chain(request.solver)
+            .collect();
+        if let Some(outcome) = PreparedOutcome::at_terminal(&candidate, &solvers)? {
+            self.lifecycle.resolve(outcome)?;
+        }
+        self.hand = Some(candidate);
+        Ok(())
     }
 }

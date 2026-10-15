@@ -9,4 +9,5 @@ pub mod deck;
 pub mod evaluator;
 pub mod pots;
 pub mod seating;
+pub mod settlement;
 pub mod state;

@@ -5,6 +5,7 @@ use crate::engine::{
     errors::EngineError,
     money::{ChipAmount, MoneyError},
     nlhe::deck::DeckError,
+    nlhe::settlement::SettlementError,
 };
 
 /// Explicit player intent; amounts are total commitments on the current street.
@@ -31,6 +32,7 @@ pub struct ActionRequest<'a> {
     pub(super) action: Action,
     pub(super) selection: Option<&'a [u32]>,
     pub(super) solver: Option<&'a ChangeTable>,
+    pub(super) settlement_solvers: &'a [&'a ChangeTable],
 }
 
 impl<'a> ActionRequest<'a> {
@@ -41,6 +43,7 @@ impl<'a> ActionRequest<'a> {
             action,
             selection: None,
             solver: None,
+            settlement_solvers: &[],
         }
     }
 
@@ -56,6 +59,16 @@ impl<'a> ActionRequest<'a> {
     pub const fn with_solver(mut self, solver: &'a ChangeTable) -> Self {
         self.solver = Some(solver);
         self
+    }
+
+    /// Supplies all dealt inventory keys for a possible legal terminal.
+    /// The payment solver is also available for homogeneous inventories.
+    #[must_use]
+    pub const fn with_settlement_solvers(self, solvers: &'a [&'a ChangeTable]) -> Self {
+        Self {
+            settlement_solvers: solvers,
+            ..self
+        }
     }
 }
 
@@ -116,4 +129,7 @@ pub enum BettingError {
     /// A checked generic amount bound failed.
     #[error(transparent)]
     Bounds(#[from] EngineError),
+    /// Final bank preparation failed; the entire triggering action is rejected.
+    #[error(transparent)]
+    Settlement(#[from] SettlementError),
 }

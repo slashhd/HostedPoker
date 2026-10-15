@@ -25,6 +25,15 @@ impl fmt::Debug for Deal {
 }
 
 impl Deal {
+    pub(super) fn transaction_copy(&self) -> Self {
+        Self {
+            deck: self.deck.transaction_copy(),
+            holes: self.holes.clone(),
+            board: self.board.clone(),
+            street: self.street,
+        }
+    }
+
     /// Deals two complete clockwise rounds in the supplied position order.
     /// The owning hand validates the distinct 2..10 seats before calling this.
     /// # Errors
