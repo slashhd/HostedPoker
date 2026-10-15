@@ -5,6 +5,7 @@ mod csrf;
 mod error;
 mod passwords;
 mod principal;
+mod store;
 mod tokens;
 
 #[cfg(test)]
