@@ -97,3 +97,36 @@ pub fn shove_to_end(table: &mut NlheState) -> TestResult {
         table.apply_action(player, ActionRequest::new(action))?;
     }
 }
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Observation {
+    seats: Vec<Option<SeatedPlayer>>,
+    players: Vec<openholdem_backend::engine::nlhe::state::HandPlayer>,
+    snapshot: openholdem_backend::engine::participants::HandStart,
+    round: openholdem_backend::engine::nlhe::betting::BettingRound,
+    board: Vec<openholdem_backend::engine::cards::Card>,
+    holes: Vec<[openholdem_backend::engine::cards::Card; 2]>,
+    remaining: usize,
+}
+
+pub fn observe(table: &NlheState) -> Result<Observation, Box<dyn std::error::Error>> {
+    let hand = table.hand().ok_or("hand")?;
+    Ok(Observation {
+        seats: table.seats().to_vec(),
+        players: hand.players().to_vec(),
+        snapshot: hand.snapshot().clone(),
+        round: *hand.betting(),
+        board: hand.deal().board().to_vec(),
+        holes: hand
+            .players()
+            .iter()
+            .map(|player| {
+                hand.deal()
+                    .hole_cards(player.seat())
+                    .copied()
+                    .ok_or("holes")
+            })
+            .collect::<Result<_, _>>()?,
+        remaining: hand.deal().remaining(),
+    })
+}

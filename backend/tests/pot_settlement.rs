@@ -5,6 +5,8 @@ mod support;
 
 #[path = "pot_settlement/edges.rs"]
 mod edges;
+#[path = "pot_settlement/inventory.rs"]
+mod inventory;
 
 use openholdem_backend::engine::{
     errors::EngineError,
