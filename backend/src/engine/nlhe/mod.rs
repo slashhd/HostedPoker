@@ -11,3 +11,4 @@ pub mod pots;
 pub mod seating;
 pub mod settlement;
 pub mod state;
+pub mod view;

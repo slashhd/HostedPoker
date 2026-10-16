@@ -94,6 +94,7 @@ pub struct NlheState {
     pub(super) hand: Option<HandState>,
     pub(super) previous: Option<Positions>,
     pub(super) lifecycle: HandLifecycle<PreparedOutcome>,
+    pub(super) last_result: Option<super::view::CommittedResult>,
 }
 
 impl NlheState {
@@ -107,6 +108,7 @@ impl NlheState {
             hand: None,
             previous,
             lifecycle: HandLifecycle::default(),
+            last_result: None,
         }
     }
 

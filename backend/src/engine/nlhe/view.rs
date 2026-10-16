@@ -1,0 +1,122 @@
+//! Pure allowlist projection. Room authorization, storage health and clocks stay outside.
+
+mod result;
+mod types;
+pub use result::{CommittedResult, PlayerResult};
+pub use types::{PlayerView, PublicSeat, SeatStatus, ShowdownReveal, ViewPhase};
+
+use super::{
+    betting::{BettingEnd, BettingError, BettingPhase},
+    pots::{ContributionLayer, contribution_layers},
+    state::NlheState,
+};
+use crate::engine::{ids::PlayerId, types::PlayerStatus};
+
+impl NlheState {
+    /// Builds a fresh allowlisted view for an independently authorized room recipient.
+    /// Undealt recipients get public facts, but no cards or actions. Does not authorize access.
+    /// # Errors
+    /// Returns checked internal arithmetic/legality errors; transport must sanitize them.
+    pub fn project_for(&self, recipient: PlayerId) -> Result<PlayerView, BettingError> {
+        let mut view = PlayerView {
+            recipient,
+            hand_id: None,
+            phase: ViewPhase::Waiting,
+            seats: self
+                .seats
+                .iter()
+                .enumerate()
+                .filter_map(|(index, player)| {
+                    player.as_ref().map(|player| {
+                        let seat = super::seating::SeatIndex::new(index)
+                            .map_err(|_| BettingError::UnknownPlayer)?;
+                        Ok(PublicSeat::from((seat, player)))
+                    })
+                })
+                .collect::<Result<_, BettingError>>()?,
+            board: Vec::new(),
+            pots: Vec::new(),
+            own_cards: Vec::new(),
+            legal_actions: None,
+            actor: None,
+            showdown_reveals: Vec::new(),
+            last_result: self.last_result.clone(),
+        };
+        let Some(hand) = &self.hand else {
+            return Ok(view);
+        };
+        view.hand_id = Some(hand.snapshot().hand_id());
+        view.board = hand.deal().board().to_vec();
+        view.pots = contribution_layers(hand)?
+            .into_iter()
+            .filter_map(|layer| match layer {
+                ContributionLayer::Pot(pot) => Some(pot),
+                ContributionLayer::Refund { .. } => None,
+            })
+            .collect();
+        let reveal = match hand.betting().phase() {
+            BettingPhase::Acting(seat) => {
+                view.phase = ViewPhase::Playing(hand.deal().street());
+                let actor = hand
+                    .players()
+                    .iter()
+                    .find(|player| player.seat() == seat)
+                    .ok_or(BettingError::UnknownPlayer)?
+                    .participant()
+                    .player_id();
+                view.actor = Some(actor);
+                if recipient == actor {
+                    view.legal_actions = Some(self.legal_actions(recipient)?);
+                }
+                false
+            }
+            BettingPhase::Complete(end) => {
+                view.phase = if self.committed_outcome().is_some() {
+                    ViewPhase::ResultDisplay
+                } else {
+                    ViewPhase::Settling
+                };
+                match end {
+                    BettingEnd::Uncontested(_) => false,
+                    BettingEnd::Showdown => hand.deal().board().len() == 5,
+                }
+            }
+        };
+        for player in hand.players() {
+            let principal = player.participant().player_id();
+            let destination = view
+                .seats
+                .iter_mut()
+                .find(|seat| seat.player_id == principal);
+            if let Some(seat) = destination {
+                seat.stack = player.stack();
+                seat.inventory = player.inventory().cloned();
+                seat.street_commitment = player.street_committed();
+                seat.hand_commitment = player.committed();
+                seat.status = match player.status() {
+                    PlayerStatus::Active => SeatStatus::Active,
+                    PlayerStatus::Folded => SeatStatus::Folded,
+                    PlayerStatus::AllIn => SeatStatus::AllIn,
+                };
+            }
+            let cards = hand
+                .deal()
+                .hole_cards(player.seat())
+                .ok_or(BettingError::UnknownPlayer)?;
+            if principal == recipient {
+                view.own_cards.extend_from_slice(cards);
+            }
+            let live = match player.status() {
+                PlayerStatus::Active | PlayerStatus::AllIn => true,
+                PlayerStatus::Folded => false,
+            };
+            if reveal && live {
+                view.showdown_reveals.push(ShowdownReveal {
+                    player_id: principal,
+                    cards: *cards,
+                });
+            }
+        }
+        Ok(view)
+    }
+}

@@ -33,6 +33,7 @@ impl NlheState {
         if pending.settlement().identity() != identity {
             return Err(EngineError::OutcomeIdentityMismatch);
         }
+        let result = crate::engine::nlhe::view::CommittedResult::from_committed(pending)?;
         let hand = self.hand.as_mut().ok_or(EngineError::HandNotPlaying)?;
         let mut players = hand.players.clone();
         let mut seats = self.seats.clone();
@@ -53,6 +54,7 @@ impl NlheState {
             seat.inventory = prepared.inventory().cloned();
         }
         self.lifecycle.commit(identity)?;
+        self.last_result = Some(result);
         hand.players = players;
         self.seats = seats;
         self.previous = Some(hand.positions);
