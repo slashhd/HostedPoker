@@ -4,6 +4,10 @@
 mod database;
 #[path = "support/rooms.rs"]
 mod support;
+#[path = "support/room_edges.rs"]
+mod edges;
+#[path = "support/room_races.rs"]
+mod races;
 
 use openholdem_backend::{
     auth::{AuthError, Password},
