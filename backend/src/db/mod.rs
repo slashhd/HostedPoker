@@ -6,6 +6,9 @@
 //! Revisions are ephemeral; if persisted later they require the same range gate.
 
 mod connection;
+pub mod hands;
+pub mod persistence;
+pub mod stats;
 
 pub use connection::{Database, DatabaseError, validate_sqlite_version};
 
