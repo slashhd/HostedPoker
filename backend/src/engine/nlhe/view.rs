@@ -87,8 +87,8 @@ impl NlheState {
             let destination = view
                 .seats
                 .iter_mut()
-                .find(|seat| seat.player_id == principal);
-            if let Some(seat) = destination {
+                .find(|seat| seat.seat == player.seat() && seat.player_id == principal);
+            if let Some(seat) = destination.filter(|_| self.committed_outcome().is_none()) {
                 seat.stack = player.stack();
                 seat.inventory = player.inventory().cloned();
                 seat.street_commitment = player.street_committed();
