@@ -1,0 +1,118 @@
+use super::{
+    Admission, RoomHandle, SeatView,
+    admission::{AdmissionContext, AdmissionError, CreateRoom},
+    handle::{Member, Members, Room},
+    registry::RoomRegistry,
+};
+use crate::{
+    auth::{AuthError, Passwords},
+    chip_service::with_custom_solver,
+    engine::money::ChipAmount,
+};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
+
+impl RoomRegistry {
+    /// Creates a room and exactly one creator/admin grant.
+    /// # Errors
+    /// Refuses authentication, rate/resource limits, entropy and invalid worker results.
+    /// # Cancel Safety
+    /// All awaits precede publication. Temporary seat leases drop on cancellation;
+    /// started password/solver workers retain their own bounded permits.
+    pub async fn create(
+        &self,
+        context: AdmissionContext,
+        request: CreateRoom,
+    ) -> Result<Admission, AdmissionError> {
+        let _job = self
+            .jobs
+            .try_acquire()
+            .map_err(|_| AdmissionError::Limited)?;
+        let session = self.auth.authenticate(context.token.clone()).await?;
+        {
+            let mut state = self.state.lock().map_err(|_| AdmissionError::Unavailable)?;
+            if state.rooms.len() >= 128 {
+                return Err(AdmissionError::RoomLimit);
+            }
+            state
+                .limits
+                .creation(session.principal().player_id(), context.address)?;
+        }
+        let password = match request.password {
+            None => None,
+            Some(password) => Some(Arc::new(Passwords::hash(password).await?)),
+        };
+        if let Some(denominations) = &request.settings.custom {
+            with_custom_solver(denominations.clone(), |_| Ok(())).await?;
+        }
+        let (identity, code) = self.fresh_identity()?;
+        let seat_lease = self
+            .auth
+            .reserve_seat(context.token, identity.room_id)
+            .await?;
+        if !session.is_valid() {
+            return Err(AuthError::Session.into());
+        }
+        let amount = request.settings.bounds().starting;
+        let inventory = if request.settings.visuals() {
+            Some(request.settings.chips.admit(amount, ChipAmount::ZERO)?)
+        } else {
+            request
+                .settings
+                .chips
+                .validate_admission(amount, ChipAmount::ZERO)?;
+            None
+        };
+        let player = seat_lease.principal().player_id();
+        let seat = SeatView {
+            index: 0,
+            player_id: player,
+            stack: amount,
+            inventory,
+            admin: true,
+        };
+        let members = Members {
+            seats: BTreeMap::from([(
+                player,
+                Member {
+                    seat,
+                    _lease: seat_lease,
+                },
+            )]),
+            circulating: amount,
+        };
+        let room = Arc::new(Room {
+            identity,
+            code: code.clone(),
+            settings: request.settings,
+            password,
+            database: self.database.clone(),
+            members: Mutex::new(members),
+        });
+        let mut state = self.state.lock().map_err(|_| AdmissionError::Unavailable)?;
+        if state.rooms.len() >= 128 {
+            return Err(AdmissionError::RoomLimit);
+        }
+        if state.codes.contains_key(&code)
+            || state.rooms.contains_key(&identity.room_id)
+            || state
+                .rooms
+                .values()
+                .any(|room| room.identity.incarnation_id == identity.incarnation_id)
+        {
+            return Err(AdmissionError::Unavailable);
+        }
+        if !session.is_valid() {
+            return Err(AuthError::Session.into());
+        }
+        state.codes.insert(code, identity.room_id);
+        state.rooms.insert(identity.room_id, Arc::clone(&room));
+        drop(state);
+        Ok(Admission {
+            handle: RoomHandle { room, session },
+            granted: true,
+        })
+    }
+}
