@@ -44,6 +44,24 @@ publication remain engine/actor responsibilities. `room_updated.changeKind`
 distinguishes ordinary coalescible `state_changed` from critical FIFO
 `hand_completed` and `hand_started` events.
 
+`NlheState::project_for` builds the NLHE allowlist before `nlhe::encode_view`
+adapts it into these existing DTO components. Only dealt recipients receive
+their own cards; only the current actor receives legal actions. Undealt
+reservations receive neither. A contested terminal hand reveals all non-folded
+participants only after its five-card board is complete; a fold win never
+reveals the winner's cards to other recipients.
+
+The engine retains a separate card-free `CommittedResult`, updated only by an
+exact successful `commit_outcome`. It survives the next hand's start and pending
+settlement without retaining old private cards, account mappings or prepared
+outcomes in the public projection. Pending views retain unawarded balances and
+held commitments, not prepared end stacks or awards. Room authorization, public
+display metadata, turn IDs, deadlines, pause and persistence-failure overlays
+remain the room owner's responsibility. A failure overlay must preserve those
+pending balances and the last acknowledged result, never publish a pending
+outcome. These projection/adaptation APIs do not implement room admission or
+claim durable storage success themselves.
+
 The committed JSON fixtures are serialization boundary vectors, not playable
 room configurations. They intentionally include values above JavaScript's safe
 integer range and above normal room buy-in limits. The `fixture-only` CSRF value
