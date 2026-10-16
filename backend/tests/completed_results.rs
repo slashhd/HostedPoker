@@ -14,6 +14,8 @@ use openholdem_backend::db::{
 use std::sync::{Arc, atomic::Ordering};
 use support::{Fault, TestResult, metadata, mixed, mixed_outcome, seed, totals, user};
 
+#[path = "completed_results/coordinator.rs"]
+mod coordinator;
 #[path = "completed_results/edges.rs"]
 mod edges;
 
