@@ -14,6 +14,9 @@ use openholdem_backend::db::{
 use std::sync::{Arc, atomic::Ordering};
 use support::{Fault, TestResult, metadata, mixed, mixed_outcome, seed, totals, user};
 
+#[path = "completed_results/edges.rs"]
+mod edges;
+
 #[tokio::test]
 async fn atomic_results_and_ambiguous_commit_retry_apply_once() -> TestResult {
     let temporary = TemporaryDatabase::new()?;
