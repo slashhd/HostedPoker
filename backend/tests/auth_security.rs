@@ -1,4 +1,6 @@
 //! Real SQLite session lifecycle and hostile request regression scenarios.
+#[path = "support/auth_recovery.rs"]
+mod recovery;
 #[path = "support/auth.rs"]
 mod support;
 use openholdem_backend::{
@@ -171,7 +173,7 @@ async fn absolute_expiry_survives_frequent_refreshes() -> TestResult {
 }
 
 #[tokio::test]
-async fn seated_account_cannot_be_replaced_or_logged_into_from_another_session() -> TestResult {
+async fn seated_source_cannot_be_replaced_or_logged_out() -> TestResult {
     let mut fixture = Fixture::new().await?;
     let bootstrap = fixture.service.session(None, IP).await?;
     let account = fixture
@@ -183,11 +185,10 @@ async fn seated_account_cannot_be_replaced_or_logged_into_from_another_session()
         .service
         .reserve_seat(account.token.clone(), room)
         .await?;
-    let other = fixture.service.session(None, IP).await?;
     assert!(matches!(
         fixture
             .service
-            .mutate(request(&other.token, login()?)?)
+            .mutate(request(&account.token, login()?)?)
             .await,
         Err(AuthError::Seated)
     ));

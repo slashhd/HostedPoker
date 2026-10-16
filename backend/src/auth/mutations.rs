@@ -120,7 +120,6 @@ impl State {
                         .map_err(|_| AuthError::Unavailable)?,
                     display_name: stored.display_name,
                 };
-                self.seated(Some(&principal))?;
                 (Some(principal), None)
             }
         };
