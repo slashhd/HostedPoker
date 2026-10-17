@@ -1,4 +1,6 @@
 //! HTTP identity flows over the real shared auth service and SQLite repository.
+#[path = "auth_api/interruption.rs"]
+mod interruption;
 #[path = "auth_api/security.rs"]
 mod security;
 #[path = "support/auth_api.rs"]
