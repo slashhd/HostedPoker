@@ -67,3 +67,39 @@ room configurations. They intentionally include values above JavaScript's safe
 integer range and above normal room buy-in limits. The `fixture-only` CSRF value
 and `fixture-only-password` strings are synthetic examples, never usable sessions
 or application credentials.
+
+## Identity HTTP Adapter
+
+`api::router` exposes `GET /api/v1/session`, `POST /api/v1/auth/register`,
+`login`, `guest`, `logout`, and `GET /api/v1/me/stats`. Mutations use the
+corresponding generated `RestRequest` variant, exact configured Origin,
+`application/json` (optionally `; charset=utf-8`), the session cookie and
+`X-CSRF-Token`. Bodies are limited to 16 KiB. Unknown fields, endpoint/variant
+mismatches, query parameters and duplicate sensitive headers are rejected.
+Responses are JSON with `Cache-Control: no-store`.
+
+Successful mutations return a `session` response with rotated cookie and CSRF,
+including logout, which returns a fresh bootstrap session. Seated source
+principals cannot log out or change identity (HTTP 409). Invalid credentials,
+duplicate normalized registration names, and unknown login names share the
+same sanitized HTTP 401 response. There is no account-listing or arbitrary-user
+statistics endpoint.
+
+A lost mutation response does not imply rollback: the auth supervisor finishes
+accepted rotation and revocation even if the HTTP requester disappears. Recover
+with `GET /api/v1/session` before another mutation. If the rotated cookie was
+lost, this establishes a new bootstrap; a registered account can log in again,
+whereas an orphaned guest has no recovery credential.
+
+Registered own-stat requests return exact decimal-string committed aggregates.
+Authenticated guests receive HTTP 403 with `error.type` equal to
+`GUEST_STATS_UNAVAILABLE`, not zero saved history. Missing, bootstrap and expired
+sessions receive HTTP 401 `UNAUTHORIZED`. Guest identities/results are never
+persisted. Consumers derive ratios and display zero denominators as unavailable.
+
+Startup must retain the single shared `AuthRuntime`, use the same DB and policy
+for `ApiState`, serve with `into_make_service_with_connect_info::<SocketAddr>()`,
+and drain the owner on shutdown. Source-IP budgets use the transport peer,
+never forwarding headers. Explicit local HTTP startup must display
+`RequestPolicy::warning()`; public HTTPS uses the Secure `__Host-openholdem`
+cookie. The router does not infer transport mode from request headers.
