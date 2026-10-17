@@ -963,6 +963,7 @@ dependencies = [
  "subtle",
  "thiserror",
  "tokio",
+ "tower",
  "ts-rs",
  "url",
  "uuid",
