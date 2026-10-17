@@ -20,6 +20,14 @@ const action = {
 } as const;
 
 describe("generated protocol boundary", () => {
+  it("distinguishes unavailable guest history when the typed error is returned", () => {
+    const input = { type: "error", protocolVersion: 1, error: { type: "GUEST_STATS_UNAVAILABLE" } };
+
+    expect(parseRestResponse(input)).toEqual(input);
+    expect(() => parseRestResponse({ ...input, error: { ...input.error, stats: {} } })).toThrow(
+      ProtocolValidationError,
+    );
+  });
   it.each([
     ["client", fixtures.client, parseClientMessage],
     ["server", fixtures.server, parseServerMessage],
