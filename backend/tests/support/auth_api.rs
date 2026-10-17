@@ -36,6 +36,7 @@ pub struct Fixture {
     pub app: Router,
     pub service: AuthService,
     pub database: Database,
+    pub clock: Arc<TestClock>,
     runtime: AuthRuntime,
     _disk: database::TemporaryDatabase,
 }
@@ -67,6 +68,7 @@ impl Fixture {
             app,
             service,
             database,
+            clock,
             runtime,
             _disk: disk,
         })
