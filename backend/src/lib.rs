@@ -1,5 +1,6 @@
 //! Backend foundation. The engine remains independent of service adapters.
 
+pub mod api;
 pub mod auth;
 pub mod chip_service;
 pub mod config;
