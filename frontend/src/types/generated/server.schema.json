@@ -1126,6 +1126,20 @@
           ]
         },
         {
+          "description": "Wire variant `GuestStatsUnavailable`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "GUEST_STATS_UNAVAILABLE"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
           "description": "Wire variant `RoomUnavailable`.",
           "type": "object",
           "properties": {

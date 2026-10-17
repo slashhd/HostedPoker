@@ -2,7 +2,7 @@
 
 wire_enum!(ProtocolError, "Stable error vocabulary shared by REST and WebSocket responses.", "SCREAMING_SNAKE_CASE", {
     ProtocolMismatch { supported_version: u32 },
-    InvalidMessage {}, Unauthorized {}, Forbidden {}, CsrfRejected {},
+    InvalidMessage {}, Unauthorized {}, Forbidden {}, CsrfRejected {}, GuestStatsUnavailable {},
     RoomUnavailable {}, RoomFull {}, InvalidSettings {}, InvalidPassword {},
     CommandIdReused {}, StaleIncarnation {}, StaleHand {}, StaleTurn {}, StaleRevision {},
     IllegalAction {}, InsufficientChips {}, InvalidPaymentSelection {},

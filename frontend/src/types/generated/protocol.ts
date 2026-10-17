@@ -432,7 +432,7 @@ export type ProtocolError = DeepReadonly<{ "type": "PROTOCOL_MISMATCH",
 /**
  *Wire field `supported_version`.
  */
-supportedVersion: number, } | { "type": "INVALID_MESSAGE", } | { "type": "UNAUTHORIZED", } | { "type": "FORBIDDEN", } | { "type": "CSRF_REJECTED", } | { "type": "ROOM_UNAVAILABLE", } | { "type": "ROOM_FULL", } | { "type": "INVALID_SETTINGS", } | { "type": "INVALID_PASSWORD", } | { "type": "COMMAND_ID_REUSED", } | { "type": "STALE_INCARNATION", } | { "type": "STALE_HAND", } | { "type": "STALE_TURN", } | { "type": "STALE_REVISION", } | { "type": "ILLEGAL_ACTION", } | { "type": "INSUFFICIENT_CHIPS", } | { "type": "INVALID_PAYMENT_SELECTION", } | { "type": "SETTLEMENT_PENDING", } | { "type": "PERSISTENCE_FAILED", } | { "type": "RATE_LIMITED", } | { "type": "INTERNAL", }>;
+supportedVersion: number, } | { "type": "INVALID_MESSAGE", } | { "type": "UNAUTHORIZED", } | { "type": "FORBIDDEN", } | { "type": "CSRF_REJECTED", } | { "type": "GUEST_STATS_UNAVAILABLE", } | { "type": "ROOM_UNAVAILABLE", } | { "type": "ROOM_FULL", } | { "type": "INVALID_SETTINGS", } | { "type": "INVALID_PASSWORD", } | { "type": "COMMAND_ID_REUSED", } | { "type": "STALE_INCARNATION", } | { "type": "STALE_HAND", } | { "type": "STALE_TURN", } | { "type": "STALE_REVISION", } | { "type": "ILLEGAL_ACTION", } | { "type": "INSUFFICIENT_CHIPS", } | { "type": "INVALID_PAYMENT_SELECTION", } | { "type": "SETTLEMENT_PENDING", } | { "type": "PERSISTENCE_FAILED", } | { "type": "RATE_LIMITED", } | { "type": "INTERNAL", }>;
 export type ProtocolVersion = DeepReadonly<1>;
 export type RecipientView = DeepReadonly<{
 /**

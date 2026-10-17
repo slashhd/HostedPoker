@@ -13,6 +13,23 @@ use openholdem_backend::protocol::{
 use serde_json::json;
 
 #[test]
+fn guest_stats_error_round_trips_without_saved_history() -> Result<(), Box<dyn Error>> {
+    use openholdem_backend::protocol::dto::{counts::V1, rest::RestResponse};
+    let response = RestResponse::Error {
+        protocol_version: V1,
+        error: ProtocolError::GuestStatsUnavailable {},
+    };
+    let encoded = serde_json::to_value(&response)?;
+    assert_eq!(
+        encoded,
+        json!({"type":"error","protocolVersion":1,"error":{"type":"GUEST_STATS_UNAVAILABLE"}})
+    );
+    assert_eq!(serde_json::from_value::<RestResponse>(encoded)?, response);
+    assert!(serde_json::from_value::<RestResponse>(json!({"type":"error","protocolVersion":1,"error":{"type":"GUEST_STATS_UNAVAILABLE","stats":{}}})).is_err());
+    Ok(())
+}
+
+#[test]
 fn generated_contract_matches_serialized_fixtures() -> Result<(), Box<dyn Error>> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frontend/src/types/generated");
     let expected = artifacts()?;
