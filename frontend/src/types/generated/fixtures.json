@@ -645,6 +645,13 @@
       "error": {
         "type": "UNAUTHORIZED"
       }
+    },
+    {
+      "type": "error",
+      "protocolVersion": 1,
+      "error": {
+        "type": "GUEST_STATS_UNAVAILABLE"
+      }
     }
   ]
 }

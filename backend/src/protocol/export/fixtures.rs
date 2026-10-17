@@ -228,6 +228,10 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
                 protocol_version: V1,
                 error: ProtocolError::Unauthorized {},
             },
+            RestResponse::Error {
+                protocol_version: V1,
+                error: ProtocolError::GuestStatsUnavailable {},
+            },
         ],
     })
 }
