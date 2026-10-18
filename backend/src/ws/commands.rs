@@ -1,0 +1,111 @@
+//! Typed mailbox vocabulary. System messages have no public construction path.
+//!
+//! ```compile_fail
+//! use openholdem_backend::ws::commands::SystemCommand;
+//! ```
+
+use super::{RoomIdentity, game::RoomGame};
+use crate::{
+    auth::SessionLease,
+    engine::{
+        errors::EngineError,
+        ids::{HandId, PlayerId, TurnId},
+        money::Revision,
+        outcome::OutcomeIdentity,
+    },
+};
+use tokio::{sync::oneshot, time::Instant};
+
+/// Context observed in a recipient snapshot, never identity authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActionContext {
+    /// Exact room incarnation.
+    pub room: RoomIdentity,
+    /// Expected revision.
+    pub revision: Revision,
+    /// Expected hand.
+    pub hand: HandId,
+    /// Expected action opportunity.
+    pub turn: TurnId,
+}
+
+/// One authoritative action opportunity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Turn {
+    /// Frozen hand identity.
+    pub hand: HandId,
+    /// Fresh identity even when the same principal acts again.
+    pub id: TurnId,
+    /// Timer generation, checked rather than wrapping.
+    pub generation: u64,
+    /// Engine-selected acting principal.
+    pub player: PlayerId,
+    /// Monotonic authoritative deadline.
+    pub deadline: Instant,
+}
+
+/// Sanitized actor failures, with no engine state or private cards.
+#[derive(Debug, thiserror::Error)]
+pub enum ActorError {
+    /// The bounded mailbox cannot accept another request.
+    #[error("room inbox full")]
+    Busy,
+    /// Actor is stopped or no longer attached.
+    #[error("room actor closed")]
+    Closed,
+    /// Session or room membership does not authorize this operation.
+    #[error("room operation forbidden")]
+    Forbidden,
+    /// A hand, turn, room incarnation or revision is stale.
+    #[error("stale action context")]
+    Stale,
+    /// Pending outcome cannot be bypassed.
+    #[error("settlement pending")]
+    Settling,
+    /// Entropy, clock, revision or trusted integration invariant failed.
+    #[error("room invariant failed")]
+    Invariant,
+    /// Game rejected the operation without mutation.
+    #[error("game rejected operation")]
+    Engine(#[from] EngineError),
+}
+
+/// Recipient projection plus room-owned synchronization metadata.
+#[derive(Debug)]
+pub struct Snapshot<View> {
+    /// Public room lifetime.
+    pub room: RoomIdentity,
+    /// Checked room revision.
+    pub revision: Revision,
+    /// Current action opportunity, absent while settling.
+    pub turn: Option<Turn>,
+    /// Whether the engine has an unacknowledged outcome.
+    pub settling: bool,
+    /// Only this recipient's projected view.
+    pub view: View,
+}
+
+pub(super) enum Message<Engine: RoomGame> {
+    Start(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
+    Action {
+        session: SessionLease,
+        context: ActionContext,
+        action: Engine::Action,
+        reply: oneshot::Sender<Result<Revision, ActorError>>,
+    },
+    Snapshot(
+        SessionLease,
+        oneshot::Sender<Result<Snapshot<Engine::View>, ActorError>>,
+    ),
+    Admit(super::ownership::AdmissionRequest),
+    System(SystemCommand),
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum SystemCommand {
+    Timeout(Turn),
+    Storage {
+        expected: OutcomeIdentity,
+        received: OutcomeIdentity,
+    },
+}
