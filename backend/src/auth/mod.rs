@@ -16,7 +16,7 @@ mod tokens;
 
 #[cfg(test)]
 #[path = "../../tests/support/database.rs"]
-mod test_database;
+pub(crate) mod test_database;
 
 pub use clock::{Clock, SystemClock, Timestamp};
 pub use csrf::{MutationProof, RequestPolicy, TransportSecurity};
