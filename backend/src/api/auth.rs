@@ -5,7 +5,7 @@ use crate::{
 };
 use axum::{
     body::to_bytes,
-    extract::{Path, Request, State},
+    extract::{Path, Request, State, rejection::PathRejection},
     http::StatusCode,
     response::Response,
 };
@@ -13,9 +13,10 @@ use zeroize::Zeroizing;
 
 pub(super) async fn post(
     State(state): State<ApiState>,
-    Path(operation): Path<String>,
+    operation: Result<Path<String>, PathRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
+    let Path(operation) = operation.map_err(|_| ApiError::invalid())?;
     let proof = headers::proof(&request, &state)?;
     let address = headers::peer(&request)?;
     let bytes = to_bytes(request.into_body(), 16 * 1024)

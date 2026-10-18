@@ -6,9 +6,75 @@ mod security;
 #[path = "support/auth_api.rs"]
 mod support;
 
+use axum::{
+    body::{Body, to_bytes},
+    http::Request,
+};
 use openholdem_backend::auth::SessionToken;
+use openholdem_backend::protocol::{
+    dto::{counts::V1, rest::RestResponse},
+    errors::ProtocolError,
+};
 use serde_json::json;
 use support::{Fixture, TestResult, guest, login, register};
+use tower::ServiceExt;
+
+#[tokio::test]
+async fn malformed_utf8_operation_returns_typed_json_error() -> TestResult {
+    let mut fixture = Fixture::new().await?;
+    let bootstrap = fixture.get("/api/v1/session", None).await?;
+    let mut request = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/%FF")
+        .header("cookie", &bootstrap.cookie)
+        .header("origin", support::ORIGIN)
+        .header("content-type", "application/json")
+        .header(
+            "x-csrf-token",
+            bootstrap.field("/csrfToken")?.as_str().ok_or("csrf")?,
+        )
+        .body(Body::from(serde_json::to_vec(&guest())?))?;
+    request.extensions_mut().insert(axum::extract::ConnectInfo(
+        "127.0.0.1:50000".parse::<std::net::SocketAddr>()?,
+    ));
+
+    let response = fixture.app.clone().oneshot(request).await?;
+    fixture.close().await?;
+    drop(fixture);
+
+    assert_eq!(response.status(), 400);
+    assert_eq!(
+        response
+            .headers()
+            .get("content-type")
+            .ok_or("content-type")?,
+        "application/json"
+    );
+    let body: RestResponse = serde_json::from_slice(&to_bytes(response.into_body(), 65536).await?)?;
+    assert_eq!(
+        serde_json::to_value(body)?,
+        serde_json::to_value(RestResponse::Error {
+            protocol_version: V1,
+            error: ProtocolError::InvalidMessage {},
+        })?
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn unknown_operation_returns_typed_json_error() -> TestResult {
+    let mut fixture = Fixture::new().await?;
+    let bootstrap = fixture.get("/api/v1/session", None).await?;
+
+    let response = fixture.post("unknown", &bootstrap, guest()).await?;
+
+    assert_eq!(response.status, 400);
+    assert_eq!(
+        response.body,
+        json!({"type":"error","protocolVersion":1,"error":{"type":"INVALID_MESSAGE"}})
+    );
+    fixture.close().await
+}
 
 #[tokio::test]
 async fn register_login_guest_and_own_stats_flow() -> TestResult {
