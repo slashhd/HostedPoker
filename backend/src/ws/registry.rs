@@ -1,10 +1,11 @@
 //! One bounded registry, with asynchronous preparation and atomic local admission.
 
 use super::{
-    Admission, RoomHandle, RoomIdentity, SeatView,
+    Admission, RoomHandle, RoomIdentity,
     admission::{AdmissionContext, AdmissionError, JoinRoom, JoinTarget},
-    handle::{Member, Room},
+    handle::Room,
     limits::Limits,
+    ownership::AdmissionRequest,
 };
 use crate::{
     auth::{AuthError, AuthService, PasswordHash, Passwords, SessionLease},
@@ -53,8 +54,9 @@ impl RoomRegistry {
     /// # Errors
     /// Rejects stale selectors, wrong passwords, full rooms, invalid buy-ins and foreign seats.
     /// # Cancel Safety
-    /// Membership changes only in the final synchronous critical section. No await
-    /// separates inventory/circulation checks from retaining the auth-issued seat lease.
+    /// Preparation can be cancelled without granting a seat. Once submitted to a
+    /// running actor, cancellation abandons only the reply; the actor retains an
+    /// accepted grant and its auth lease. Rejoining returns that same grant.
     pub async fn join(
         &self,
         context: AdmissionContext,
@@ -95,65 +97,18 @@ impl RoomRegistry {
             .auth
             .reserve_seat(context.token, room.identity.room_id)
             .await?;
-        let mut members = room
-            .members
-            .lock()
-            .map_err(|_| AdmissionError::Unavailable)?;
-        if !session.is_valid() {
-            return Err(AuthError::Session.into());
-        }
-        let player = seat_lease.principal().player_id();
-        if members.seats.contains_key(&player) {
-            drop(members);
-            return Ok(Admission {
-                handle: RoomHandle { room, session },
-                granted: false,
-            });
-        }
-        if members.seats.len()
-            >= usize::try_from(room.settings.seats().value())
-                .map_err(|_| AdmissionError::Unavailable)?
-        {
-            return Err(AdmissionError::Full);
-        }
-        let amount = request
-            .buy_in
-            .unwrap_or_else(|| room.settings.bounds().starting);
-        room.settings
-            .chips
-            .validate_admission(amount, members.circulating)?;
-        let inventory = if room.settings.visuals() {
-            Some(room.settings.chips.admit(amount, members.circulating)?)
-        } else {
-            None
-        };
-        let index = (0..room.settings.seats().value())
-            .find(|index| {
-                members
-                    .seats
-                    .values()
-                    .all(|member| member.seat.index != *index)
+        let (reply, _) = tokio::sync::oneshot::channel();
+        let granted = room
+            .admit(AdmissionRequest {
+                session: session.clone(),
+                lease: seat_lease,
+                amount: request.buy_in,
+                reply,
             })
-            .ok_or(AdmissionError::Full)?;
-        let circulating = members.circulating.checked_add(amount)?;
-        members.seats.insert(
-            player,
-            Member {
-                seat: SeatView {
-                    index,
-                    player_id: player,
-                    stack: amount,
-                    inventory,
-                    admin: false,
-                },
-                _lease: seat_lease,
-            },
-        );
-        members.circulating = circulating;
-        drop(members);
+            .await?;
         Ok(Admission {
             handle: RoomHandle { room, session },
-            granted: true,
+            granted,
         })
     }
 

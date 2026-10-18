@@ -1,4 +1,4 @@
-use super::{admission::AdmissionError, settings::RoomSettings};
+use super::{admission::AdmissionError, ownership::RoomOwner, settings::RoomSettings};
 use crate::{
     auth::{SeatLease, SessionLease},
     db::Database,
@@ -41,7 +41,7 @@ pub struct SeatView {
 #[derive(Debug)]
 pub(super) struct Member {
     pub seat: SeatView,
-    pub _lease: SeatLease,
+    pub lease: SeatLease,
 }
 
 #[derive(Debug)]
@@ -57,7 +57,7 @@ pub(super) struct Room {
     pub settings: RoomSettings,
     pub password: Option<Arc<crate::auth::PasswordHash>>,
     pub database: Database,
-    pub members: Mutex<Members>,
+    pub owner: Mutex<RoomOwner>,
 }
 
 /// Session-bound read handle; membership and its lease stay with the room owner.
@@ -113,13 +113,10 @@ impl RoomHandle {
     pub fn seat(&self) -> Result<SeatView, AdmissionError> {
         self.authorize()?;
         self.room
-            .members
+            .owner
             .lock()
             .map_err(|_| AdmissionError::Unavailable)?
-            .seats
-            .get(&self.session.principal().player_id())
-            .map(|member| member.seat.clone())
-            .ok_or(AdmissionError::Room)
+            .seat(self.session.principal().player_id())
     }
 
     /// Current public occupied-seat count and exact circulating total.
@@ -127,12 +124,12 @@ impl RoomHandle {
     /// Refuses invalid authority or poisoned state.
     pub fn occupancy(&self) -> Result<(usize, ChipAmount), AdmissionError> {
         self.authorize()?;
-        let members = self
+        let owner = self
             .room
-            .members
+            .owner
             .lock()
             .map_err(|_| AdmissionError::Unavailable)?;
-        Ok((members.seats.len(), members.circulating))
+        owner.occupancy()
     }
 
     fn authorize(&self) -> Result<(), AdmissionError> {

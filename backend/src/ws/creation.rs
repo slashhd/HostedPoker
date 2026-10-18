@@ -2,6 +2,7 @@ use super::{
     Admission, RoomHandle, SeatView,
     admission::{AdmissionContext, AdmissionError, CreateRoom},
     handle::{Member, Members, Room},
+    ownership::RoomOwner,
     registry::RoomRegistry,
 };
 use crate::{
@@ -78,7 +79,7 @@ impl RoomRegistry {
                 player,
                 Member {
                     seat,
-                    _lease: seat_lease,
+                    lease: seat_lease,
                 },
             )]),
             circulating: amount,
@@ -89,7 +90,7 @@ impl RoomRegistry {
             settings: request.settings,
             password,
             database: self.database.clone(),
-            members: Mutex::new(members),
+            owner: Mutex::new(RoomOwner::Lobby(members)),
         });
         let mut state = self.state.lock().map_err(|_| AdmissionError::Unavailable)?;
         if state.rooms.len() >= 128 {
