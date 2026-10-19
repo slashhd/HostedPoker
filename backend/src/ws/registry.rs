@@ -39,6 +39,26 @@ pub struct RoomRegistry {
 }
 
 impl RoomRegistry {
+    pub(super) fn member(
+        &self,
+        session: &SessionLease,
+        identity: RoomIdentity,
+    ) -> Result<RoomHandle, crate::protocol::errors::ProtocolError> {
+        use crate::protocol::errors::ProtocolError;
+        if !session.is_valid() {
+            return Err(ProtocolError::Unauthorized {});
+        }
+        let room = self
+            .resolve(&JoinTarget::Room(identity))
+            .map_err(|_| ProtocolError::RoomUnavailable {})?;
+        let handle = RoomHandle {
+            room,
+            session: session.clone(),
+        };
+        handle.seat().map_err(|_| ProtocolError::Forbidden {})?;
+        Ok(handle)
+    }
+
     /// Uses the application's existing shared database and auth lifecycle owner.
     #[must_use]
     pub fn new(database: Database, auth: AuthService) -> Self {

@@ -45,6 +45,9 @@ pub struct RoomActor<Engine: RoomGame> {
     pub(super) settlements: mpsc::Sender<SettlementRequest>,
     pub(super) receipt: Option<(OutcomeIdentity, oneshot::Receiver<OutcomeIdentity>)>,
     pub(super) submitted: Option<OutcomeIdentity>,
+    pub(super) projector: Option<super::transport::Projector<Engine::View>>,
+    pub(super) decoder: Option<super::transport::Decoder<Engine>>,
+    pub(super) subscribers: Vec<std::sync::Weak<super::delivery::Delivery>>,
 }
 
 impl<Engine: RoomGame> fmt::Debug for RoomActor<Engine> {
@@ -111,6 +114,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
             &mut *boundary,
             RoomOwner::Running {
                 port: Arc::new(handle.clone()),
+                transport: None,
                 seats,
                 circulating,
             },
@@ -147,6 +151,9 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 settlements,
                 receipt: None,
                 submitted: None,
+                projector: None,
+                decoder: None,
+                subscribers: Vec::new(),
             },
             handle,
             receiver,
@@ -180,6 +187,9 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
 
 impl<Engine: RoomGame> Drop for RoomActor<Engine> {
     fn drop(&mut self) {
+        for sink in self.subscribers.iter().filter_map(std::sync::Weak::upgrade) {
+            sink.close();
+        }
         let mut owner = match self.room.owner.lock() {
             Ok(owner) => owner,
             Err(poisoned) => poisoned.into_inner(),

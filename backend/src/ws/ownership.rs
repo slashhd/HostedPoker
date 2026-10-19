@@ -26,6 +26,7 @@ pub(super) enum RoomOwner {
     Lobby(Members),
     Running {
         port: Arc<dyn AdmissionPort>,
+        transport: Option<Arc<dyn super::transport::TransportPort>>,
         seats: BTreeMap<PlayerId, SeatView>,
         circulating: ChipAmount,
     },

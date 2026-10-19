@@ -58,6 +58,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         self.circulating = circulating;
         self.revision = revision;
         self.publish().map_err(|_| AdmissionError::Unavailable)?;
+        self.publish_transport(crate::protocol::events::ChangeKind::StateChanged);
         Ok(true)
     }
 

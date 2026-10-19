@@ -98,6 +98,7 @@ pub(super) enum Message<Engine: RoomGame> {
         oneshot::Sender<Result<Snapshot<Engine::View>, ActorError>>,
     ),
     Admit(super::ownership::AdmissionRequest),
+    Wire(super::transport::WireRequest<crate::protocol::dto::PlayerAction>),
     System(SystemCommand),
 }
 

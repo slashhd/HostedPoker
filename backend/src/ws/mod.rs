@@ -5,19 +5,27 @@ mod actor_members;
 mod actor_state;
 #[cfg(test)]
 mod actor_tests;
+mod actor_transport;
 pub mod admission;
 pub mod clock;
+mod codec;
 pub mod commands;
+mod connection;
 mod creation;
+mod delivery;
 pub mod game;
 mod handle;
+pub mod handler;
 mod limits;
 pub mod mailbox;
 pub mod nlhe;
+pub mod nlhe_transport;
 pub mod outbound;
 mod ownership;
 pub mod registry;
 pub mod settings;
 pub mod settlement_port;
+mod socket_budget;
+pub mod transport;
 
 pub use handle::{Admission, RoomHandle, RoomIdentity, SeatView};

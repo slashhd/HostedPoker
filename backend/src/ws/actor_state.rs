@@ -5,6 +5,7 @@ use super::{
     game::RoomGame,
     settlement_port::SettlementRequest,
 };
+use crate::protocol::events::ChangeKind;
 use crate::{
     auth::SessionLease,
     engine::{
@@ -47,6 +48,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 drop(request.reply.send(result));
             }
             Message::System(command) => self.system(command)?,
+            Message::Wire(request) => self.wire(request),
         }
         Ok(())
     }
@@ -64,7 +66,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         Ok(player)
     }
 
-    fn start(&mut self, session: &SessionLease) -> Result<Revision, ActorError> {
+    pub(super) fn start(&mut self, session: &SessionLease) -> Result<Revision, ActorError> {
         let player = self.authorize(session)?;
         if !self.members.get(&player).is_some_and(|member| member.admin) {
             return Err(ActorError::Forbidden);
@@ -77,11 +79,11 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         let start = self.engine.prepare_start(hand)?;
         self.engine.start_hand(start)?;
         self.hand = Some(hand);
-        self.finish_transition(transition)?;
+        self.finish_transition(transition, ChangeKind::HandStarted)?;
         Ok(self.revision)
     }
 
-    fn action(
+    pub(super) fn action(
         &mut self,
         session: &SessionLease,
         request: (ActionContext, Engine::Action),
@@ -106,7 +108,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         }
         let transition = self.prepare_transition()?;
         self.engine.apply_action(player, action)?;
-        self.finish_transition(transition)?;
+        self.finish_transition(transition, ChangeKind::StateChanged)?;
         Ok(self.revision)
     }
 
@@ -120,7 +122,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 let legal = self.engine.legal_actions(notification.player)?;
                 self.engine
                     .apply_action(notification.player, Engine::timeout_action(legal))?;
-                self.finish_transition(transition)?;
+                self.finish_transition(transition, ChangeKind::StateChanged)?;
             }
             SystemCommand::Storage { expected, received } => {
                 if expected != received
@@ -134,13 +136,16 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 }
                 let transition = self.prepare_transition()?;
                 self.engine.commit_outcome(received)?;
-                self.finish_transition(transition)?;
+                self.finish_transition(transition, ChangeKind::HandCompleted)?;
             }
         }
         Ok(())
     }
 
-    fn snapshot(&self, session: &SessionLease) -> Result<Snapshot<Engine::View>, ActorError> {
+    pub(super) fn snapshot(
+        &self,
+        session: &SessionLease,
+    ) -> Result<Snapshot<Engine::View>, ActorError> {
         let player = self.authorize(session)?;
         Ok(Snapshot {
             room: self.room.identity,
@@ -167,7 +172,11 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         })
     }
 
-    fn finish_transition(&mut self, transition: Transition) -> Result<(), ActorError> {
+    fn finish_transition(
+        &mut self,
+        transition: Transition,
+        kind: ChangeKind,
+    ) -> Result<(), ActorError> {
         self.revision = transition.revision;
         self.generation = transition.generation;
         self.turn = match self.engine.current_actor() {
@@ -181,6 +190,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             None => None,
         };
         self.publish()?;
+        self.publish_transport(kind);
         if let Some(outcome) = self.engine.pending_outcome() {
             let outcome = outcome.settlement();
             if self.submitted != Some(outcome.identity()) {
