@@ -6,7 +6,7 @@ use axum::{
 };
 use std::net::{IpAddr, SocketAddr};
 
-pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>, ApiError> {
+pub fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>, ApiError> {
     let mut values = headers.get_all(name).iter();
     let value = values.next();
     if values.next().is_some() {
@@ -21,13 +21,20 @@ pub(super) fn token(
     headers: &HeaderMap,
     state: &ApiState,
 ) -> Result<Option<SessionToken>, ApiError> {
+    policy_token(headers, &state.policy)
+}
+
+pub fn policy_token(
+    headers: &HeaderMap,
+    policy: &crate::auth::RequestPolicy,
+) -> Result<Option<SessionToken>, ApiError> {
     let Some(cookies) = single(headers, "cookie")? else {
         return Ok(None);
     };
     if cookies.len() > 8192 {
         return Err(ApiError::invalid());
     }
-    let clearing = state.policy.clear_cookie();
+    let clearing = policy.clear_cookie();
     let (name, _) = clearing.split_once('=').ok_or_else(ApiError::internal)?;
     let mut selected = None;
     for cookie in cookies.split(';') {
@@ -45,7 +52,7 @@ pub(super) fn token(
     Ok(selected)
 }
 
-pub(super) fn read(request: &Request) -> Result<(), ApiError> {
+pub fn read(request: &Request) -> Result<(), ApiError> {
     if request.uri().query().is_some() {
         return Err(ApiError::invalid());
     }

@@ -1,7 +1,7 @@
 //! Thin HTTP identity adapters over the shared supervised authentication owner.
 mod auth;
-mod error;
-mod headers;
+pub(crate) mod error;
+pub(crate) mod headers;
 mod session;
 mod stats;
 

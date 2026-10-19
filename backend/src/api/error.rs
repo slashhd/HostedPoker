@@ -12,7 +12,7 @@ use axum::{
 };
 
 #[derive(Debug)]
-pub(super) struct ApiError(pub StatusCode, pub ProtocolError);
+pub struct ApiError(pub StatusCode, pub ProtocolError);
 impl ApiError {
     pub const fn invalid() -> Self {
         Self(StatusCode::BAD_REQUEST, ProtocolError::InvalidMessage {})
