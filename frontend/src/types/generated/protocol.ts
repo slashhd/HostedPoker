@@ -123,6 +123,10 @@ roomId: RoomId,
  */
 incarnationId: IncarnationId,
 /**
+ *Wire field `revision`.
+ */
+revision: Revision,
+/**
  *Wire field `hand_id`.
  */
 handId: HandId,

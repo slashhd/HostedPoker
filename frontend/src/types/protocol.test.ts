@@ -16,10 +16,35 @@ const action = {
   incarnationId: "00000000-0000-0000-0000-000000000003",
   handId: "00000000-0000-0000-0000-000000000004",
   turnId: "00000000-0000-0000-0000-000000000005",
+  revision: "0",
   action: { type: "raise", toAmount: "9007199254740993", paymentSelection: null },
 } as const;
 
 describe("generated protocol boundary", () => {
+  it("rejects player actions when the observed revision is missing", () => {
+    const { revision: _revision, ...input } = action;
+
+    expect(() => parseClientMessage(input)).toThrow(ProtocolValidationError);
+  });
+
+  it.each([0, -1, "-1", "01", "18446744073709551616"])(
+    "rejects player actions when the observed revision is %j",
+    (revision) => {
+      const input = { ...action, revision };
+
+      expect(() => parseClientMessage(input)).toThrow(ProtocolValidationError);
+    },
+  );
+
+  it.each(["0", "18446744073709551615"])(
+    "preserves the exact observed revision when it is %s",
+    (revision) => {
+      const input = { ...action, revision };
+
+      expect(parseClientMessage(input)).toEqual(input);
+    },
+  );
+
   it("distinguishes unavailable guest history when the typed error is returned", () => {
     const input = { type: "error", protocolVersion: 1, error: { type: "GUEST_STATS_UNAVAILABLE" } };
 
