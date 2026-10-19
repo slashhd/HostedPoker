@@ -45,6 +45,7 @@ pub(super) fn fixtures(
             incarnation_id,
             hand_id,
             turn_id,
+            revision: money::Revision::new(u64::MAX).into(),
             action: PlayerAction::Raise {
                 to_amount: amount,
                 payment_selection: None,

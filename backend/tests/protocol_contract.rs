@@ -69,6 +69,7 @@ fn invalid_version_identity_fields_and_numeric_money_are_rejected() -> Result<()
         "incarnationId": "00000000-0000-0000-0000-000000000003",
         "handId": "00000000-0000-0000-0000-000000000004",
         "turnId": "00000000-0000-0000-0000-000000000005",
+        "revision": "0",
         "action": { "type": "raise", "toAmount": "9007199254740993", "paymentSelection": null }
     });
     let mut invalid_version = valid.clone();

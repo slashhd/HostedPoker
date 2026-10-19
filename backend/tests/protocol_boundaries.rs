@@ -4,15 +4,70 @@ use std::error::Error;
 
 use openholdem_backend::protocol::{
     dto::{
-        PlayerAction,
+        ClientMessage, PlayerAction,
         counts::{ChipCount, SeatCount, SeatIndex},
+        parse_client_message,
         scalars::{ChipAmount, Counter, NetDelta, PlayerId, Revision},
         views::VisibleCard,
     },
+    errors::ProtocolError,
     events::ServerMessage,
     export::{Fixtures, fixtures},
 };
 use serde_json::json;
+
+#[test]
+fn player_action_rejects_missing_revision() -> Result<(), Box<dyn Error>> {
+    let mut input = serde_json::to_value(fixtures()?.client.remove(3))?;
+    input
+        .as_object_mut()
+        .ok_or("invalid action fixture")?
+        .remove("revision");
+
+    let result = parse_client_message(&input.to_string());
+
+    assert_eq!(result, Err(ProtocolError::InvalidMessage {}));
+    Ok(())
+}
+
+#[test]
+fn player_action_rejects_numeric_and_noncanonical_revision() -> Result<(), Box<dyn Error>> {
+    for revision in [
+        json!(0),
+        json!(-1),
+        json!("-1"),
+        json!("01"),
+        json!("18446744073709551616"),
+    ] {
+        let mut input = serde_json::to_value(fixtures()?.client.remove(3))?;
+        input
+            .as_object_mut()
+            .ok_or("invalid action fixture")?
+            .insert("revision".into(), revision.clone());
+
+        let result = parse_client_message(&input.to_string());
+
+        assert_eq!(result, Err(ProtocolError::InvalidMessage {}), "{revision}");
+    }
+    Ok(())
+}
+
+#[test]
+fn player_action_round_trips_zero_and_maximum_revision() -> Result<(), Box<dyn Error>> {
+    for revision in ["0", "18446744073709551615"] {
+        let mut input = serde_json::to_value(fixtures()?.client.remove(3))?;
+        input
+            .as_object_mut()
+            .ok_or("invalid action fixture")?
+            .insert("revision".into(), json!(revision));
+
+        let parsed = parse_client_message(&input.to_string())?;
+
+        assert_eq!(serde_json::to_value(&parsed)?, input);
+        assert_eq!(serde_json::from_value::<ClientMessage>(input)?, parsed);
+    }
+    Ok(())
+}
 
 #[test]
 fn exact_scalar_boundaries_round_trip_when_canonical() -> Result<(), Box<dyn Error>> {

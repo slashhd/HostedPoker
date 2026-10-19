@@ -7,7 +7,7 @@ pub mod settings;
 pub mod views;
 
 use counts::ProtocolVersion;
-use scalars::{ChipAmount, CommandId, HandId, IncarnationId, RoomId, TurnId};
+use scalars::{ChipAmount, CommandId, HandId, IncarnationId, Revision, RoomId, TurnId};
 use settings::{ChipSelection, RoomSettings};
 
 use super::errors::ProtocolError;
@@ -26,7 +26,7 @@ wire_enum!(ClientMessage, "Strict v1 commands; session authorization supplies id
     SubscribeLobby { protocol_version: ProtocolVersion, command_id: CommandId },
     SubscribeRoom { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
     RequestSnapshot { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
-    PlayerAction { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, hand_id: HandId, turn_id: TurnId, action: PlayerAction },
+    PlayerAction { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, revision: Revision, hand_id: HandId, turn_id: TurnId, action: PlayerAction },
     SetSitOut { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, sit_out: bool },
     LeaveRoom { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
     Rebuy { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, amount: ChipAmount },
