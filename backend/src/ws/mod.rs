@@ -14,6 +14,7 @@ mod handle;
 mod limits;
 pub mod mailbox;
 pub mod nlhe;
+pub mod outbound;
 mod ownership;
 pub mod registry;
 pub mod settings;
