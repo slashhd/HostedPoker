@@ -1,0 +1,124 @@
+use super::{
+    RoomIdentity,
+    commands::{ActionContext, ActorError},
+    delivery::Delivery,
+    registry::RoomRegistry,
+    transport::{Operation, WireRequest},
+};
+use crate::protocol::{
+    dto::{ClientMessage, counts::V1},
+    errors::ProtocolError,
+    events::ServerMessage,
+};
+use std::sync::Arc;
+
+pub(super) const fn actor_error(error: &ActorError) -> ProtocolError {
+    match error {
+        ActorError::Busy => ProtocolError::RateLimited {},
+        ActorError::Closed => ProtocolError::RoomUnavailable {},
+        ActorError::Forbidden => ProtocolError::Forbidden {},
+        ActorError::Stale => ProtocolError::StaleRevision {},
+        ActorError::Settling => ProtocolError::SettlementPending {},
+        ActorError::Invariant => ProtocolError::Internal {},
+        ActorError::Engine(error) => crate::protocol::nlhe::engine_error(error),
+    }
+}
+
+pub(super) fn dispatch(
+    message: ClientMessage,
+    registry: &RoomRegistry,
+    delivery: &Arc<Delivery>,
+) -> Result<(), ProtocolError> {
+    let (command, room_id, incarnation_id, operation) = match message {
+        ClientMessage::SubscribeRoom {
+            command_id,
+            room_id,
+            incarnation_id,
+            ..
+        } => (command_id, room_id, incarnation_id, Operation::Subscribe),
+        ClientMessage::RequestSnapshot {
+            command_id,
+            room_id,
+            incarnation_id,
+            ..
+        } => (command_id, room_id, incarnation_id, Operation::Snapshot),
+        ClientMessage::Start {
+            command_id,
+            room_id,
+            incarnation_id,
+            ..
+        } => (command_id, room_id, incarnation_id, Operation::Start),
+        ClientMessage::PlayerAction {
+            command_id,
+            room_id,
+            incarnation_id,
+            revision,
+            hand_id,
+            turn_id,
+            action,
+            ..
+        } => {
+            let context = ActionContext {
+                room: RoomIdentity {
+                    room_id: room_id.0,
+                    incarnation_id: incarnation_id.0,
+                },
+                revision: revision.0,
+                hand: hand_id.0,
+                turn: turn_id.0,
+            };
+            (
+                command_id,
+                room_id,
+                incarnation_id,
+                Operation::Action(context, action),
+            )
+        }
+        ClientMessage::Hello { .. } => return Err(ProtocolError::InvalidMessage {}),
+        ClientMessage::SubscribeLobby { .. }
+        | ClientMessage::SetSitOut { .. }
+        | ClientMessage::LeaveRoom { .. }
+        | ClientMessage::Rebuy { .. }
+        | ClientMessage::Pause { .. }
+        | ClientMessage::Resume { .. }
+        | ClientMessage::Close { .. }
+        | ClientMessage::UpdateSettings { .. } => return Err(ProtocolError::IllegalAction {}),
+    };
+    let identity = RoomIdentity {
+        room_id: room_id.0,
+        incarnation_id: incarnation_id.0,
+    };
+    let member = registry.member(&delivery.session, identity)?;
+    let port = {
+        let owner = member
+            .room
+            .owner
+            .lock()
+            .map_err(|_| ProtocolError::Internal {})?;
+        match &*owner {
+            super::ownership::RoomOwner::Running { transport, .. } => {
+                transport.clone().ok_or(ProtocolError::RoomUnavailable {})?
+            }
+            super::ownership::RoomOwner::Lobby(_) | super::ownership::RoomOwner::Stopped => {
+                return Err(ProtocolError::RoomUnavailable {});
+            }
+        }
+    };
+    if !delivery.bind(member) {
+        return Err(ProtocolError::Forbidden {});
+    }
+    port.submit(WireRequest {
+        command,
+        session: delivery.session.clone(),
+        operation,
+        delivery: Arc::clone(delivery),
+    })
+    .map_err(|error| actor_error(&error))
+}
+
+pub(super) fn error(delivery: &Delivery, error: ProtocolError) {
+    delivery.push(&ServerMessage::Error {
+        protocol_version: V1,
+        error,
+    });
+}
