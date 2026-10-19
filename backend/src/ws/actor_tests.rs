@@ -30,16 +30,16 @@ use uuid::Uuid;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-struct Fixture {
+pub(super) struct Fixture {
     actor: RoomActor<fake::FakeGame>,
-    member: super::RoomHandle,
+    pub(super) member: super::RoomHandle,
     runtime: AuthRuntime,
     database: Database,
     _disk: database::TemporaryDatabase,
 }
 
 impl Fixture {
-    async fn new() -> Result<Self, Box<dyn std::error::Error>> {
+    pub(super) async fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let disk = database::TemporaryDatabase::new()?;
         let database = Database::open(&disk.path()).await?;
         let origin = "https://poker.example";
@@ -95,7 +95,7 @@ impl Fixture {
         Ok(())
     }
 
-    async fn close(mut self) -> TestResult {
+    pub(super) async fn close(mut self) -> TestResult {
         drop(self.actor);
         self.runtime.shutdown().await?;
         self.database.pool().close().await;
