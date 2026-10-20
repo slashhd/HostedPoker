@@ -36,6 +36,24 @@ macro_rules! count {
 
 count!(ProtocolVersion, 1, 1, "1");
 count!(
+    LobbyPartIndex,
+    0,
+    127,
+    "number & { readonly __brand: 'LobbyPartIndex' }"
+);
+count!(
+    LobbyPartCount,
+    1,
+    128,
+    "number & { readonly __brand: 'LobbyPartCount' }"
+);
+count!(
+    LobbyRoomCount,
+    0,
+    128,
+    "number & { readonly __brand: 'LobbyRoomCount' }"
+);
+count!(
     SeatCount,
     2,
     10,
