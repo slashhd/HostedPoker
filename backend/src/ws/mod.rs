@@ -17,6 +17,7 @@ pub mod game;
 mod handle;
 pub mod handler;
 mod limits;
+pub mod lobby_parts;
 pub mod mailbox;
 pub mod nlhe;
 pub mod nlhe_transport;

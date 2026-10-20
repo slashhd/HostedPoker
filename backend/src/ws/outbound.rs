@@ -41,6 +41,9 @@ pub enum OutboundError {
     /// Admission has stopped.
     #[error("outbound queue closed")]
     Closed,
+    /// A lobby set violates the complete bounded revision contract.
+    #[error("invalid lobby revision")]
+    InvalidLobby,
 }
 
 /// Synchronous queue owned exclusively by the connection dispatcher.
@@ -62,6 +65,31 @@ pub struct OutboundQueue {
 }
 
 impl OutboundQueue {
+    /// Atomically admits a complete lobby revision behind existing FIFO events.
+    /// # Errors
+    /// Serialization, size, capacity or closed errors leave the queue unchanged.
+    pub fn try_push_lobby(
+        &mut self,
+        batch: &super::lobby_parts::LobbyBatch,
+    ) -> Result<(), OutboundError> {
+        if self.closed {
+            return Err(OutboundError::Closed);
+        }
+        let texts = batch
+            .messages()
+            .iter()
+            .map(serialize_bounded)
+            .collect::<Result<Vec<_>, _>>()?;
+        if texts.len() > CAPACITY - self.pending.len() {
+            return Err(OutboundError::CriticalOverflow);
+        }
+        self.pending.extend(texts.into_iter().map(|text| Pending {
+            text,
+            ordinary: None,
+        }));
+        Ok(())
+    }
+
     /// Serializes and admits a recipient-safe event without waiting.
     /// # Errors
     /// Returns [`OutboundError`] without altering pending messages on failure.
@@ -155,7 +183,7 @@ const fn ordinary(message: &ServerMessage) -> Option<Ordinary> {
     }
 }
 
-fn serialize_bounded(message: &ServerMessage) -> Result<String, OutboundError> {
+pub(super) fn serialize_bounded(message: &ServerMessage) -> Result<String, OutboundError> {
     let mut size = SerializedSize::default();
     match serde_json::to_writer(&mut size, message) {
         Ok(()) => Ok(serde_json::to_string(message)?),
