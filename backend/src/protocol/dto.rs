@@ -1,6 +1,7 @@
 //! Version-one client messages. Public IDs never select the acting principal.
 
 pub mod counts;
+pub mod lobby;
 pub mod rest;
 pub mod scalars;
 pub mod settings;
