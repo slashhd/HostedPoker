@@ -363,6 +363,30 @@ chipsWon: Counter,
  *Wire field `chips_lost`.
  */
 chipsLost: Counter, }>;
+export type LobbyPart = DeepReadonly<{
+/**
+ * Revision shared by every part in this set.
+ */
+revision: Revision,
+/**
+ * Zero-based position in the set.
+ */
+partIndex: LobbyPartIndex,
+/**
+ * Number of parts, including one part for an empty lobby.
+ */
+partCount: LobbyPartCount,
+/**
+ * Number of rooms across the complete set.
+ */
+totalRooms: LobbyRoomCount,
+/**
+ * Ordered public summaries in this fragment.
+ */
+rooms: Array<RoomSummary>, }>;
+export type LobbyPartCount = DeepReadonly<number & { readonly __brand: 'LobbyPartCount' }>;
+export type LobbyPartIndex = DeepReadonly<number & { readonly __brand: 'LobbyPartIndex' }>;
+export type LobbyRoomCount = DeepReadonly<number & { readonly __brand: 'LobbyRoomCount' }>;
 export type LobbySnapshot = DeepReadonly<{
 /**
  *Wire field `revision`.
@@ -804,17 +828,17 @@ serverTime: UnixMillis, } | { "type": "lobby_snapshot",
  */
 protocolVersion: ProtocolVersion,
 /**
- *Wire field `snapshot`.
+ *Wire field `part`.
  */
-snapshot: LobbySnapshot, } | { "type": "lobby_updated",
+part: LobbyPart, } | { "type": "lobby_updated",
 /**
  *Wire field `protocol_version`.
  */
 protocolVersion: ProtocolVersion,
 /**
- *Wire field `snapshot`.
+ *Wire field `part`.
  */
-snapshot: LobbySnapshot, } | { "type": "room_snapshot",
+part: LobbyPart, } | { "type": "room_snapshot",
 /**
  *Wire field `protocol_version`.
  */

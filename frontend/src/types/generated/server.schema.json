@@ -48,19 +48,19 @@
       "description": "Wire variant `LobbySnapshot`.",
       "type": "object",
       "properties": {
+        "part": {
+          "description": "Wire field `part`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbyPart"
+            }
+          ]
+        },
         "protocolVersion": {
           "description": "Wire field `protocol_version`.",
           "allOf": [
             {
               "$ref": "#/definitions/ProtocolVersion"
-            }
-          ]
-        },
-        "snapshot": {
-          "description": "Wire field `snapshot`.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/LobbySnapshot"
             }
           ]
         },
@@ -73,26 +73,26 @@
       "required": [
         "type",
         "protocolVersion",
-        "snapshot"
+        "part"
       ]
     },
     {
       "description": "Wire variant `LobbyUpdated`.",
       "type": "object",
       "properties": {
+        "part": {
+          "description": "Wire field `part`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbyPart"
+            }
+          ]
+        },
         "protocolVersion": {
           "description": "Wire field `protocol_version`.",
           "allOf": [
             {
               "$ref": "#/definitions/ProtocolVersion"
-            }
-          ]
-        },
-        "snapshot": {
-          "description": "Wire field `snapshot`.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/LobbySnapshot"
             }
           ]
         },
@@ -105,7 +105,7 @@
       "required": [
         "type",
         "protocolVersion",
-        "snapshot"
+        "part"
       ]
     },
     {
@@ -777,12 +777,28 @@
         }
       ]
     },
-    "LobbySnapshot": {
-      "description": "Fresh public room discovery snapshot.",
+    "LobbyPart": {
+      "description": "One bounded fragment of a complete immutable lobby revision.",
       "type": "object",
       "properties": {
+        "partCount": {
+          "description": "Number of parts, including one part for an empty lobby.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbyPartCount"
+            }
+          ]
+        },
+        "partIndex": {
+          "description": "Zero-based position in the set.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbyPartIndex"
+            }
+          ]
+        },
         "revision": {
-          "description": "Wire field `revision`.",
+          "description": "Revision shared by every part in this set.",
           "allOf": [
             {
               "$ref": "#/definitions/Revision"
@@ -790,18 +806,45 @@
           ]
         },
         "rooms": {
-          "description": "Wire field `rooms`.",
+          "description": "Ordered public summaries in this fragment.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/RoomSummary"
-          }
+          },
+          "maxItems": 128
+        },
+        "totalRooms": {
+          "description": "Number of rooms across the complete set.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/LobbyRoomCount"
+            }
+          ]
         }
       },
       "additionalProperties": false,
       "required": [
         "revision",
+        "partIndex",
+        "partCount",
+        "totalRooms",
         "rooms"
       ]
+    },
+    "LobbyPartCount": {
+      "type": "integer",
+      "maximum": 128,
+      "minimum": 1
+    },
+    "LobbyPartIndex": {
+      "type": "integer",
+      "maximum": 127,
+      "minimum": 0
+    },
+    "LobbyRoomCount": {
+      "type": "integer",
+      "maximum": 128,
+      "minimum": 0
     },
     "MovementId": {
       "type": "string",

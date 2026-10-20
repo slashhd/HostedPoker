@@ -108,6 +108,13 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
         rooms: vec![],
     };
     let (client, rest_request) = requests::fixtures(settings)?;
+    let part = crate::protocol::dto::lobby::LobbyPart {
+        revision,
+        part_index: 0.try_into()?,
+        part_count: 1.try_into()?,
+        total_rooms: 0.try_into()?,
+        rooms: vec![],
+    };
     let mut server = vec![
         ServerMessage::Welcome {
             protocol_version: V1,
@@ -116,11 +123,11 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
         },
         ServerMessage::LobbySnapshot {
             protocol_version: V1,
-            snapshot: lobby.clone(),
+            part: part.clone(),
         },
         ServerMessage::LobbyUpdated {
             protocol_version: V1,
-            snapshot: lobby.clone(),
+            part,
         },
         ServerMessage::RoomSnapshot {
             protocol_version: V1,

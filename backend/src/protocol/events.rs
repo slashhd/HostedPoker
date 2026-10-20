@@ -3,8 +3,9 @@
 use super::{
     dto::{
         counts::ProtocolVersion,
+        lobby::LobbyPart,
         scalars::{CommandId, IncarnationId, PlayerId, Revision, RoomId, UnixMillis},
-        views::{LobbySnapshot, RoomSnapshot},
+        views::RoomSnapshot,
     },
     errors::ProtocolError,
 };
@@ -37,8 +38,8 @@ pub enum ChangeKind {
 
 wire_enum!(ServerMessage, "Version-one server events; room payloads contain recipient projections only.", {
     Welcome { protocol_version: ProtocolVersion, player_id: PlayerId, server_time: UnixMillis },
-    LobbySnapshot { protocol_version: ProtocolVersion, snapshot: LobbySnapshot },
-    LobbyUpdated { protocol_version: ProtocolVersion, snapshot: LobbySnapshot },
+    LobbySnapshot { protocol_version: ProtocolVersion, part: LobbyPart },
+    LobbyUpdated { protocol_version: ProtocolVersion, part: LobbyPart },
     RoomSnapshot { protocol_version: ProtocolVersion, snapshot: RoomSnapshot },
     RoomUpdated { protocol_version: ProtocolVersion, change_kind: ChangeKind, snapshot: RoomSnapshot },
     CommandResult { protocol_version: ProtocolVersion, command_id: CommandId, revision: Revision, status: CommandStatus },
