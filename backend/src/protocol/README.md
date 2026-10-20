@@ -44,6 +44,36 @@ publication remain engine/actor responsibilities. `room_updated.changeKind`
 distinguishes ordinary coalescible `state_changed` from critical FIFO
 `hand_completed` and `hand_started` events.
 
+WebSocket `lobby_snapshot` and `lobby_updated` carry `part`, not a whole
+`snapshot`. Each part has the same canonical `revision`, zero-based `partIndex`,
+`partCount` (1-128), `totalRooms` (0-128), and ordered public `rooms` (at most 128).
+An empty lobby is one empty part. HTTP `rooms.snapshot` remains a whole
+`LobbySnapshot`, unchanged.
+
+Build one `ws::lobby_parts::LobbyBatch` from an immutable complete snapshot and
+`LobbyEvent`, then call `OutboundQueue::try_push_lobby`. Packing measures full
+serialized UTF-8 events against 65536 bytes, conservatively reserving maximum
+part-index/count digits. Admission serializes the entire bounded set before
+changing the queue; insufficient space leaves all 32 slots and existing critical
+FIFO order untouched. No lobby history or spill queue is retained.
+
+`frontend/src/types/lobby.ts` exposes `LobbyAssembler.accept(unknown)`, which
+validates generated events and returns a whole snapshot only upon completion.
+Out-of-order parts are sorted by index; consistent duplicates are idempotent,
+conflicts/duplicate room IDs/count mismatches reject. A newer revision replaces
+the incomplete set, not the last published snapshot. Call `reset()` on connection
+replacement or disconnect before accepting a restarted server's revision zero.
+Inputs are cloned on admission and returned snapshots are detached copies, so
+consumer mutation cannot rewrite the retained publication or duplicate evidence.
+Only the current part set and last complete snapshot are retained.
+
+The private `lobby_wire` integration test builds 128 validated large-room summaries,
+fails a whole-set enqueue against 31 acknowledgements without changing them, then
+drains real serialized queue frames. `frontend/src/types/lobby-wire.test.ts` runs
+that Rust producer and reconstructs the exact HTTP snapshot with the real assembler
+for ASCII, four-byte Unicode and escaped-control names in automatic/custom modes.
+This verifies the producer-consumer seam, not HTTP lobby endpoints or subscriptions.
+
 `NlheState::project_for` builds the NLHE allowlist before `nlhe::encode_view`
 adapts it into these existing DTO components. Only dealt recipients receive
 their own cards; only the current actor receives legal actions. Undealt
