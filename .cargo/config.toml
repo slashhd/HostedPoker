@@ -1,0 +1,14 @@
+[build]
+target-dir = "backend/target"
+
+[profile.dev]
+debug = 0
+incremental = false
+debug-assertions = true
+overflow-checks = true
+
+[profile.test]
+debug = 0
+incremental = false
+debug-assertions = true
+overflow-checks = true
