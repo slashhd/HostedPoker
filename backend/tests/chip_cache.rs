@@ -7,7 +7,8 @@ use openholdem_backend::engine::{
 use proptest::prelude::*;
 
 #[test]
-fn cache_reuses_sorted_keys_and_evicts_before_ninth_table() -> Result<(), ChipError> {
+fn cache_reuses_sorted_keys_and_evicts_before_ninth_table() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut cache = SolverCache::new(CirculatingCap::new(100)?);
     let sorted = Denominations::new(&[1, 3, 4])?;
     let shuffled = Denominations::new(&[4, 1, 3])?;
@@ -39,7 +40,8 @@ fn cache_reuses_sorted_keys_and_evicts_before_ninth_table() -> Result<(), ChipEr
 }
 
 #[test]
-fn full_capacity_cache_remains_bounded_at_million_unit_cap() -> Result<(), ChipError> {
+fn full_capacity_cache_remains_bounded_at_million_unit_cap()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut cache = SolverCache::new(CirculatingCap::new(1_000_000)?);
 
     for coin in 2..=10 {

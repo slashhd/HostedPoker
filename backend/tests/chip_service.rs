@@ -1,7 +1,7 @@
 //! Real blocking-worker scheduling, bounded admission and cancellation.
 
 use openholdem_backend::{
-    chip_service::{ChipServiceError, with_custom_solver},
+    chip_service::{ChipServiceError, prepare_custom_solver, with_custom_solver},
     engine::{chips::Denominations, money::ChipAmount},
 };
 
@@ -24,6 +24,28 @@ async fn blocking_solver_keeps_runtime_responsive_and_retains_permit_on_cancella
             openholdem_backend::engine::chips::ChipError::CirculatingLimit
         ))
     ));
+    let address = with_custom_solver(denominations.clone(), |table| {
+        Ok(std::ptr::from_ref(table).addr())
+    })
+    .await?;
+    let lease = prepare_custom_solver(denominations.clone()).await?;
+    let mut leases = vec![lease];
+    for coin in 5..=13 {
+        leases.push(prepare_custom_solver(Denominations::new(&[1, coin])?).await?);
+    }
+    let (reused_address, counts, storage) = with_custom_solver(denominations.clone(), |table| {
+        Ok((
+            std::ptr::from_ref(table).addr(),
+            table.counts(ChipAmount::new(6)?)?,
+            table.storage_bytes(),
+        ))
+    })
+    .await?;
+    assert_eq!(address, reused_address);
+    assert_eq!(counts, [0, 2, 0]);
+    assert_eq!(storage, 4_000_004);
+    assert_eq!(leases.len(), 10);
+    drop(leases);
     let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     let (release_tx, release_rx) = std::sync::mpsc::sync_channel(1);
     let (finished_tx, finished_rx) = tokio::sync::oneshot::channel();
@@ -51,6 +73,10 @@ async fn blocking_solver_keeps_runtime_responsive_and_retains_permit_on_cancella
     .await;
 
     assert!(matches!(rejected, Err(ChipServiceError::Busy)));
+    assert!(matches!(
+        prepare_custom_solver(denominations).await,
+        Err(ChipServiceError::Busy)
+    ));
     release_tx.send(())?;
     let counts = tokio::time::timeout(std::time::Duration::from_secs(10), finished_rx).await??;
     assert_eq!(counts, [0, 2, 0]);
