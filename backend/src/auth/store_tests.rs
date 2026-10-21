@@ -7,6 +7,39 @@ use crate::{
 
 use crate::auth::test_database as database;
 
+#[test]
+fn operational_metadata_errors_preserve_classification_when_sqlite_uses_extended_codes() {
+    let codes = [
+        "3", "5", "261", "517", "773", "6", "262", "518", "8", "264", "1032", "9", "10", "266",
+        "13", "14", "15",
+    ];
+    for code in codes {
+        let result = super::metadata_database_error(Some(code));
+        assert_eq!(
+            result,
+            AuthError::MaintenanceUnavailable,
+            "SQLite code {code}"
+        );
+    }
+}
+
+#[test]
+fn integrity_and_unknown_metadata_errors_remain_fatal() {
+    let codes = [
+        Some("11"),
+        Some("19"),
+        Some("1811"),
+        Some("26"),
+        Some("1"),
+        Some("garbled"),
+        None,
+    ];
+    for code in codes {
+        let result = super::metadata_database_error(code);
+        assert_eq!(result, AuthError::Unavailable, "SQLite code {code:?}");
+    }
+}
+
 #[tokio::test]
 async fn ambiguous_acknowledgement_requires_exact_durable_candidate()
 -> Result<(), Box<dyn std::error::Error>> {

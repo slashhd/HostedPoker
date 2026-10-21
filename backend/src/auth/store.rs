@@ -40,14 +40,35 @@ pub(super) async fn touch(
     hash: TokenHash,
     times: (i64, i64),
 ) -> Result<(), AuthError> {
-    sqlx::query("UPDATE sessions SET last_seen_at = ?, idle_expires_at = ? WHERE token_hash = ?")
-        .bind(times.0)
-        .bind(times.1)
-        .bind(hash.0.as_slice())
-        .execute(pool)
-        .await
-        .map_err(|_| AuthError::Unavailable)?;
+    let updated = sqlx::query(
+        "UPDATE sessions SET last_seen_at = ?, idle_expires_at = ? WHERE token_hash = ?",
+    )
+    .bind(times.0)
+    .bind(times.1)
+    .bind(hash.0.as_slice())
+    .execute(pool)
+    .await
+    .map_err(|error| match error {
+        sqlx::Error::Database(error) => metadata_database_error(error.code().as_deref()),
+        sqlx::Error::Io(_) | sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed => {
+            AuthError::MaintenanceUnavailable
+        }
+        _ => AuthError::Unavailable,
+    })?;
+    if updated.rows_affected() != 1 {
+        return Err(AuthError::Unavailable);
+    }
     Ok(())
+}
+
+fn metadata_database_error(code: Option<&str>) -> AuthError {
+    let primary = code
+        .and_then(|code| code.parse::<u32>().ok())
+        .map(|code| code & 255);
+    match primary {
+        Some(3 | 5 | 6 | 8 | 9 | 10 | 13 | 14 | 15) => AuthError::MaintenanceUnavailable,
+        _ => AuthError::Unavailable,
+    }
 }
 
 #[derive(sqlx::FromRow)]

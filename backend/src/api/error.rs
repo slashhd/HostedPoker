@@ -45,7 +45,9 @@ impl From<AuthError> for ApiError {
             AuthError::Limited => {
                 Self(StatusCode::TOO_MANY_REQUESTS, ProtocolError::RateLimited {})
             }
-            AuthError::Unavailable | AuthError::Configuration => Self::internal(),
+            AuthError::Unavailable
+            | AuthError::MaintenanceUnavailable
+            | AuthError::Configuration => Self::internal(),
         }
     }
 }

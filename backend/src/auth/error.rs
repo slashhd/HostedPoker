@@ -16,6 +16,9 @@ pub enum AuthError {
     /// A finite service or rate limit has been reached.
     #[error("authentication capacity exceeded")]
     Limited,
+    /// Idempotent session metadata could not be written; no authority was granted or renewed.
+    #[error("session maintenance storage unavailable")]
+    MaintenanceUnavailable,
     /// Persistent state could not be resolved safely.
     #[error("authentication service unavailable")]
     Unavailable,
