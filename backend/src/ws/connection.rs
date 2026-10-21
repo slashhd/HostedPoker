@@ -2,7 +2,7 @@ use super::{
     codec, delivery::Delivery, handler::WsState, nlhe_transport::now, socket_budget::Reservation,
 };
 use crate::{
-    auth::{CsrfToken, SessionLease},
+    auth::{CsrfToken, SessionLease, SessionToken},
     protocol::{
         dto::{ClientMessage, counts::V1, parse_client_message},
         events::ServerMessage,
@@ -20,10 +20,13 @@ use tokio::{
     time::{Instant, timeout},
 };
 
+mod activity;
+
 pub(super) struct Accepted {
     pub state: WsState,
     pub session: SessionLease,
     pub csrf: CsrfToken,
+    pub token: SessionToken,
     pub reservation: Reservation,
 }
 
@@ -63,11 +66,14 @@ pub(super) async fn run(mut socket: WebSocket, mut accepted: Accepted) {
     });
     let (writer, reader) = socket.split();
     let (pong, last_pong) = watch::channel(Instant::now());
+    let (activity, pending_activity) = watch::channel(());
+    activity.send_replace(());
     let mut revocation = accepted.session.clone();
     tokio::select! {
         biased;
         () = revocation.revoked() => {},
-        () = read(reader, &delivery, (&accepted, pong)) => {},
+        () = activity::renew(&accepted, pending_activity) => {},
+        () = read(reader, &delivery, (&accepted, pong, activity)) => {},
         () = write(writer, &delivery, last_pong) => {},
     }
     delivery.close();
@@ -76,9 +82,9 @@ pub(super) async fn run(mut socket: WebSocket, mut accepted: Accepted) {
 async fn read(
     mut reader: SplitStream<WebSocket>,
     delivery: &Arc<Delivery>,
-    context: (&Accepted, watch::Sender<Instant>),
+    context: (&Accepted, watch::Sender<Instant>, watch::Sender<()>),
 ) {
-    let (accepted, pong) = context;
+    let (accepted, pong, activity) = context;
     while let Some(Ok(message)) = reader.next().await {
         if !delivery.is_open() || accepted.reservation.consume().is_err() {
             return;
@@ -86,6 +92,9 @@ async fn read(
         match message {
             Message::Text(text) => match parse_client_message(text.as_str()) {
                 Ok(message) => {
+                    if !matches!(message, ClientMessage::Hello { .. }) {
+                        activity.send_replace(());
+                    }
                     if let Err(error) = codec::dispatch(message, &accepted.state.registry, delivery)
                     {
                         codec::error(delivery, error);
@@ -96,6 +105,7 @@ async fn read(
             Message::Pong(bytes) => {
                 if bytes.as_ref() == b"openholdem" {
                     pong.send_replace(Instant::now());
+                    activity.send_replace(());
                 }
             }
             Message::Ping(_) => {}

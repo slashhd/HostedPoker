@@ -87,6 +87,7 @@ async fn upgrade(State(state): State<WsState>, request: Request) -> Result<Respo
                     state,
                     session,
                     csrf: token.csrf(),
+                    token,
                     reservation,
                 },
             )
