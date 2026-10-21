@@ -60,7 +60,7 @@ impl Poker {
         let members = members(fixture, "ActorOwner").await?;
         let (actor, handle, settlements) = RoomActor::attach(
             &members[0],
-            |settings, grants| NlheGame::new(settings, grants, Vec::new()),
+            |settings, grants| NlheGame::new(settings, grants, None),
             clock,
         )?;
         let task = tokio::spawn(actor.run());

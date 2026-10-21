@@ -6,7 +6,7 @@ use super::{
     settings::RoomSettings,
 };
 use crate::engine::{
-    chips::{ChangeTable, CirculatingCap},
+    chips::{ChangeTable, CirculatingCap, CustomSolverLease},
     errors::EngineError,
     ids::{HandId, PlayerId},
     nlhe::{
@@ -35,6 +35,7 @@ pub struct NlheAction {
 pub struct NlheGame {
     state: NlheState,
     solvers: Vec<ChangeTable>,
+    custom_solver: Option<CustomSolverLease>,
     custom: bool,
 }
 
@@ -45,17 +46,33 @@ impl NlheGame {
     pub fn new(
         settings: &RoomSettings,
         grants: &[SeatGrant],
-        solvers: Vec<ChangeTable>,
+        custom_solver: Option<CustomSolverLease>,
     ) -> Result<Self, ActorError> {
+        match (&settings.custom, &custom_solver) {
+            (Some(denominations), Some(lease))
+                if lease.table().denominations() == denominations
+                    && lease.table().cap().value() == 1_000_000 => {}
+            (None, None) => {}
+            (Some(_), Some(_) | None) | (None, Some(_)) => {
+                return Err(EngineError::IllegalAction.into());
+            }
+        }
         let mut engine = Self {
             state: NlheState::new(settings.seats(), settings.chips.clone(), None),
-            solvers,
+            solvers: Vec::new(),
+            custom_solver,
             custom: settings.custom.is_some(),
         };
         for grant in grants {
             engine.admit(grant.clone())?;
         }
         Ok(engine)
+    }
+
+    fn solver_tables(&self) -> impl Iterator<Item = &ChangeTable> {
+        self.solvers
+            .iter()
+            .chain(self.custom_solver.iter().map(CustomSolverLease::table))
     }
 }
 
@@ -69,7 +86,11 @@ impl GameEngine for NlheGame {
         if self.prepare_start(start.hand_id())? != start {
             return Err(EngineError::ParticipantSnapshotMismatch);
         }
-        let solvers: Vec<_> = self.solvers.iter().collect();
+        let solvers: Vec<_> = self
+            .solvers
+            .iter()
+            .chain(self.custom_solver.iter().map(CustomSolverLease::table))
+            .collect();
         self.state
             .start_hand(HandPreparation::new(start.hand_id(), &solvers))
             .map_err(|_| EngineError::IllegalAction)
@@ -77,12 +98,16 @@ impl GameEngine for NlheGame {
 
     fn apply_action(&mut self, player: PlayerId, action: NlheAction) -> Result<(), EngineError> {
         let balance = self.balance(player)?;
-        let solvers: Vec<_> = self.solvers.iter().collect();
+        let solvers: Vec<_> = self
+            .solvers
+            .iter()
+            .chain(self.custom_solver.iter().map(CustomSolverLease::table))
+            .collect();
         let mut request = ActionRequest::new(action.action).with_settlement_solvers(&solvers);
         if let Some(inventory) = balance.inventory {
-            let solver = self
-                .solvers
+            let solver = solvers
                 .iter()
+                .copied()
                 .find(|solver| solver.denominations() == inventory.denominations())
                 .ok_or(EngineError::IllegalAction)?;
             request = request.with_solver(solver);
@@ -130,7 +155,7 @@ impl RoomGame for NlheGame {
             return Err(EngineError::IllegalAction);
         }
         if let Some(inventory) = &grant.inventory
-            && !self.solvers.iter().any(|solver| {
+            && !self.solver_tables().any(|solver| {
                 solver.denominations() == inventory.denominations()
                     && solver.cap().value() >= 1_000_000
             })

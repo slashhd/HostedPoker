@@ -96,7 +96,7 @@ impl Harness {
         let members = [room.handle, guest.handle];
         let (mut room, actor, settlements) = RoomActor::attach(
             &members[0],
-            |settings, grants| NlheGame::new(settings, grants, Vec::new()),
+            |settings, grants| NlheGame::new(settings, grants, None),
             Arc::new(TokioClock),
         )?;
         room.enable_transport::<NlheTransport>(&actor)?;
