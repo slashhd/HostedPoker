@@ -11,8 +11,8 @@ enum Strategy {
 
 /// Immutable synchronous change solver. Build custom tables off runtime workers.
 ///
-/// Tables are intentionally not cloneable; caches lend them instead of leaking
-/// retained table handles past eviction. Maximum DP storage is 4,000,004 bytes.
+/// Tables are intentionally not cloneable; budgeted leases share immutable residents.
+/// Maximum DP backing storage per table is 4,000,004 bytes.
 #[derive(Debug)]
 pub struct ChangeTable {
     denominations: Denominations,
