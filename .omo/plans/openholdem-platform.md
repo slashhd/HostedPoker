@@ -65,6 +65,8 @@ The following numbered contracts are normative. Paths referenced in todos are NE
 
 Automatic denomination candidates are [1,5,25,100,500,1000,5000,25000], truncated to values <=max(1,targetStartingStack/4); this divisibility chain admits optimal greedy minimum-count change. For a playable starting inventory, reserve up to 20 unit chips, then up to 10 chips of each remaining denomination <=BB using remaining budget in ascending order; distribute the remainder greedily. Target stack is room startingStack, or a player's selected automatic buy-in. Custom mode validates sum(value*count)==fixed buy-in and forces minBuyIn=maxBuyIn=startingStack; exact counts are preserved at admission. Build exact minimum-chip dynamic programming tables for custom sets up to the room circulating-value cap, off the async runtime with a bounded worker/semaphore; deterministic ties prefer larger denominations. Global bounded cache keyed by sorted values avoids rebuilding on every action. Manual payment selections must exist in the current inventory and cover the additional debit; overpayment returns exact change. Automatic amount mode may exchange/normalize the remaining inventory. Numeric-only rooms reject payment selections and do not require an inventory payload. Rendering caps/virtualizes chip glyphs without dropping underlying counts.
 
+Task19 solver-ownership resolution: cache capacity8 means8 cache-owned immutable tables, not8 active custom configurations. Production custom actors retain opaque immutable zero-copy solver leases; ChangeTable stays non-Clone. One shared pool serves borrowing and lease APIs, with at most136 service-managed distinct resident/building custom tables (=128 room capacity+8 cache/preparation headroom), reserving before allocation and releasing only after backing destruction. At cap1M the accounted DP backing bound is544000544bytes, not an RSS promise. Evict cache references before allocation; a bounded weak index reuses live evicted entries without rebuilding. Residency/worker saturation returns typed transient Busy, no unbounded waiting, per-room table copies or permanent8-active-config limit. Build/scheduling permits stay in bounded service off-runtime; pure engine pool uses std ownership primitives only. Room creation/settings candidates acquire leases before actor construction/swap, dropping them on rejection/cancellation.
+
 **C-3: game engine and poker house rules.** GameEngine is synchronous and actor-owned (Send); associated action/view/outcome types are adapted by RoomActor<E> and typed protocol adapters. Methods cover validated start_hand, apply_action, legal_actions, project_for, pending_outcome and commit_outcome; the last method requires the exact pending outcome ID and is called only after storage success. Resolution is internal to legal state progression, not arbitrary calls to resolve_showdown. Implement NLHE only; a fake non-poker test engine proves orchestration independence without implementing another product game. Production uses unbiased shuffling from cryptographic randomness seeded with fallible OsRng; entropy failure refuses a new hand. Never expose/log seed, deck, burns or unrevealed private cards. Burn one card before flop/turn/river. Heads-up button is SB, acts first preflop and last postflop; preserve BB progression on transition to heads-up. Use a documented moving-active-button cash-table policy, not tournament dead-button penalties. Track last FULL raise increment and each player's last acted wager level; cumulative short all-ins reopen rights per player, not through one global boolean. Folded contributions remain in pots but folded players cannot win. Return unmatched excess, independently settle every side pot, and distribute each remainder clockwise among tied winners beginning left of the button. A one-player fold win never reveals that player's cards. At a contested showdown, automatically reveal all non-folded participants; there is no muck/show-request UI. Reveals occur only after betting ends and the required board runout reaches showdown.
 
 **C-4: settings, membership and administration.** Defaults: name required (1-64 chars), 6 seats (2-10 allowed), SB10/BB20, startingStack2000, automatic buy-in1000-10000, timer30s (15/30/60 offered), visuals enabled. Validate 0<SB<BB<=minBuyIn<=startingStack<=maxBuyIn<=C-2 cap. Optional room password8-128 chars is Argon2id-hashed off-runtime and never returned. Codes are 8 unambiguous uppercase alphanumeric characters from OS entropy, unique in the registry with bounded collision retry. Protected rooms remain listed with a locked badge; possession of a code never bypasses admission/password checks. All room discovery/mutation requires a registered or guest principal. Creator is admin and occupies one seat. Settings may change only before the first hand and with no seated player other than admin; never silently reset other players' stacks. Admin starts, requests pause after current hand, resumes between hands and requests close after settlement. No kick/chip confiscation or mid-hand parameter edits. First start requires at least two ready players; next hand starts automatically after a three-second committed-result display if unpaused and two eligible stacks exist. Join during play reserves a seat but participates only next hand. Rebuy is explicit, between hands, only for a zero stack, within automatic bounds or the custom fixed amount and the room circulating cap. Leaving a live non-all-in hand folds it, retaining the participant snapshot until settlement; leaving while all-in preserves showdown eligibility. Remove/cash out the ephemeral stack only after that participant's active hand settles. Admin transfers to longest-present connected seated player on departure (stable seat-index tie-break); do not allow anyone to claim ownership by ID.
@@ -72,6 +74,10 @@ Automatic denomination candidates are [1,5,25,100,500,1000,5000,25000], truncate
 **C-5: identity and REST.** UUID-based registered identity maps to normalized unique username (3-24 ASCII letters/digits/underscore), escaped display name (1-32 chars), PHC Argon2id password hash (password12-128 chars), and stored aggregates. Argon2id >=19MiB,t=2,p=1; cap concurrent hashing at4 and rate-limit registration/login/password admission. Opaque random session tokens are stored hashed; registered sessions in SQLite, guest/bootstrap sessions in bounded memory. GET /api/v1/session supplies identity/CSRF token or a ten-minute pre-auth session. POST /api/v1/auth/{register,login,guest,logout} always enforces exact Origin, JSON content type and CSRF; successful principal changes rotate sessions. Guests get a server-chosen Guest- suffix and badge, expiry24h, no persistent player stats/results and no cross-device recovery. Registered sessions have 12h idle and7d absolute expiry. Do not change principal while seated; require leaving first. Cookies are host-only, HttpOnly, SameSite=Strict, Path=/; Secure and __Host- prefix in HTTPS mode. Explicit local/LAN HTTP mode uses an ordinary cookie name and warnings, never Secure=false for a public HTTPS deployment. Logout/expiry closes associated WS. REST additionally exposes GET /api/v1/me/stats, GET/POST /api/v1/rooms, POST /api/v1/rooms/join-by-code, POST /api/v1/rooms/{id}/join, GET /health/live and /health/ready. All mutations and ownership checks execute through room actors, not shared copied states. No public user enumeration or passwords/credential query parameters.
 
 **C-6: wire contract and synchronization.** JSON enums use type discriminators and explicit struct fields with unknown-field rejection; common client fields are protocolVersion=1, commandId, roomId/incarnationId, handId/turnId when applicable. Raise/bet toAmount means total committed on the current street, not incremental debit. Fold/check/call/all_in contain no client-defined outcome. Optional manual paymentSelection follows C-2. The principal comes ONLY from the session. Browser opens same-origin /ws with openholdem.v1; exact Origin and session validated before upgrade, then hello with CSRF token must arrive within5s before ANY protected snapshot. Commands: subscribe_lobby, subscribe_room, request_snapshot, player_action, set_sit_out, leave_room, rebuy and authorized start/pause/resume/close/update_settings. Server: welcome, lobby_snapshot/lobby_updated, room_snapshot/room_updated, command_result, room_closed, error. command_result includes accepted/rejected status, commandId, resulting revision and stable typed error, not unmasked state. Room snapshot contains public seats/stack/inventory/commitments, board/pots, phase, turnId/server deadline, server time, recipient's own cards/actions/bounds, approved showdown reveals, settlement status and committed last-result. Full fresh recipient-specific snapshots follow state changes; animations have movement IDs and never mutate balances. Never broadcast an unmasked state/event and redact later. On reconnect always reauthorize and obtain a fresh snapshot; no private event replay store.
+
+Task18 contract resolution: `player_action` additionally requires `revision`, the canonical decimal-string u64 revision from the client's observed room snapshot. Map this exact received value into Actor ActionContext; never substitute the latest server revision at receipt and never weaken the actor guard. Task18 owns the coordinated Rust DTO/fixture/generated-schema/TS/runtime-validator regression update. Protocol is pre-release v1; missing, numeric, malformed and stale revisions must be rejected. Task26 auth worker owns no generated contract files or protocol.test.ts during this update; its REST contract remains unchanged.
+
+Task19 contract resolution: preserve128 rooms,64-character names and65536-byte WS output cap. `lobby_snapshot` and `lobby_updated` carry a typed bounded lobby part instead of an entire over-cap snapshot: revision, partIndex, partCount, totalRooms and rooms. Counts/indices are bounded by128; empty lobby uses one part. The server produces all parts from one immutable complete revision, byte-bounds each full serialized event and enqueues each revision's part set atomically without dropping/reordering room critical events. HTTP Rooms retains complete LobbySnapshot. A bounded pure TypeScript assembler returns a complete LobbySnapshot only after every unique part and total room count agrees, rejects malformed/conflicting/duplicate-room sets, ignores stale revisions, resets partial state on disconnect, and discards superseded partial revisions as whole sets. Task19 owns canonical Rust/generated schema/TS/validator updates and the pure assembler; no UI components change. No room-count/size-limit reduction, truncation, implicit partial replacement or unbounded fallback is allowed.
 
 Dedup uses (principal,room incarnation,commandId), body hash, max4096 room entries and ten-minute retry TTL. An identical retry returns the original result; different body with same ID rejects COMMAND_ID_REUSED. Lookup precedes stale-turn validation. Expired retries still cannot apply to a new TurnId. Revision/hand/incarnation guards reject stale snapshots. Only pending controls/animations are optimistic; server balances/outcomes remain canonical. Connection budget: two sockets per principal, input16KiB/frame/message, output64KiB max, queue32 entries with snapshot coalescing, finite write buffer, no compression/unmasked frames, heartbeat15s and dead connection30s. Use per-principal limits (100 messages/minute plus burst10); do not cap a shared LAN/NAT below the100-player target. Limit total sessions/connections and HTTP unauthenticated traffic separately. Structured logs omit secrets and private cards.
 
@@ -115,6 +121,12 @@ Snapshot-coalescing clarification: acknowledgements, committed-hand completion a
 - Commands are given as argument vectors; on this Windows checkout use PowerShell-compatible invocation (npm.cmd where needed), never an injected bash-style && prefix. Record command logs rather than trusting child summaries. Agent performs QA itself; no human testing is an acceptance prerequisite.
 
 ## Execution strategy
+### User override: single checkout only
+
+All further implementation, tests, builds, review and state writes run only in `C:\Users\leovo\Desktop\Programmieren\HostedPoker`. Do not create or resume sibling worktrees. The user explicitly requests consolidating relevant source/history/local data from `HostedPoker-wt`, verifying preservation, then moving that directory to the Windows Recycle Bin. This overrides earlier worktree-per-task/wave instructions. Preserve unique uncommitted files and metadata in the ignored `.omo/evidence/worktree-consolidation/` archive; do not copy rebuildable target/node_modules/dist caches. Never permanently delete the sibling directory or empty the Recycle Bin as a fallback.
+
+Urgent disk-footprint priority: the user also reports MAIN above50GB and explicitly requests drastic reduction. Pause coding/build workers, measure MAIN generated artifacts, remove verified rebuildable caches without touching source/history/databases/env/preservation archives, and establish lightweight shared Cargo dev/test output settings before further heavy builds. This MAIN cache cleanup is distinct from the still-unapproved permanent deletion of the old sibling folder.
+
 ### Parallel execution waves
 > Target 5-8 todos per wave. Fewer than 3 (except the final) means you under-split.
 
@@ -130,7 +142,10 @@ Snapshot-coalescing clarification: acknowledgements, committed-hand completion a
 
 Respect dependencies within each wave; wave membership does not authorize racing dependent edits. Parallelize only ready tasks with disjoint owned files. A worker may not edit another task's module, Cargo manifest, generated types or central routes concurrently: send required integration edits to the lead, which serializes them and runs affected checks. Task 1 owns initial manifests/toolchains, task 4 owns protocol generation. Each task owns the paths named in its What to do section and its matching tests; the lead owns final module exports/router integration. Finish implementation and task QA together. Do not parallelize a betting invariant across workers: task10 is one cohesive correctness problem.
 
-Preflight in worker: verify working directory, read actual ancestor/project AGENTS instructions, run read-only Git status/index/history with the git-master skill and Windows-compatible syntax, preserve unrelated modifications/untracked files, then choose a task-owned worktree for branch/PR work. Never infer a clean worktree from this plan's greenfield observation. Install tools only under the execution session's normal permissions.
+Preflight in worker: verify the MAIN working directory, read actual ancestor/project AGENTS instructions, run read-only Git status/index/history with the git-master skill and Windows-compatible syntax, and preserve unrelated modifications/untracked files. Work exclusively in the main checkout per the user override; no new worktree or duplicate build caches. Never infer a clean worktree from this plan's greenfield observation. Install tools only under the execution session's normal permissions.
+
+Execution setup receipt (not an implementation task):
+  - [x] Plan-only baseline `7bf7f0d4bb851b4b582426095dc6692dd95ca9c0` and isolated `feat/openholdem-platform-wave-1` worktree verified at `C:\Users\leovo\Desktop\Programmieren\HostedPoker-wt\openholdem-platform-wave-1`; no product files yet. Use only current-generation models; the resumed setup session is verified as `openai/gpt-6.1-sol`.
 
 ### Dependency matrix
 | Todo | Depends on | Blocks | Can parallelize with |
@@ -181,7 +196,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
 ## Todos
 > Implementation + Test = ONE todo. Never separate.
 <!-- APPEND TASK BATCHES BELOW THIS LINE WITH edit/apply_patch - never rewrite the headers above. -->
-- [ ] 1. Establish the English monorepo, pinned toolchains and executable test runners
+- [x] 1. Establish the English monorepo, pinned toolchains and executable test runners
   - What to do / Must NOT do: Create backend/Cargo.toml, lib.rs/main.rs, frontend/package.json and minimal Vite/React entry, TypeScript/Vitest/Playwright configs, lockfiles, formatting/lint settings and .gitignore. Frontend scripts: dev, build, lint, typecheck, test (vitest run), test:e2e (playwright test). Add a backend config smoke and frontend runner smoke with actual assertions; no silent zero-test success, product UI or game logic yet. Follow C-1/C-11 version/source and worktree preflight rules.
   - Closes: GAP-8.
   - Parallelization: Wave1; depends none; blocks2. Own foundation files; central integration remains lead-owned.
@@ -192,7 +207,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; build: establish the Rust and TypeScript monorepo (split independent foundations as required by git-master).
   - Recommended task executor category: unspecified-high; coordinated multi-file tooling foundation.
 
-- [ ] 2. Define checked identity, money and lifecycle primitives
+- [x] 2. Define checked identity, money and lifecycle primitives
   - What to do / Must NOT do: Add backend/src/engine/{ids,money,types}.rs and backend/tests/domain_types.rs. Implement checked ChipAmount, signed net delta, typed UUIDs, streets/statuses and count limits. Wire amounts serialize as validated decimal strings, never a JSON bigint/unsafe number; no implicit cross-ID conversions or saturating arithmetic. Keep types transport-independent where possible.
   - Closes: GAP-1,GAP-2,GAP-8.
   - Parallelization: Wave1; depends1; blocks3,4,5,6,7,8.
@@ -203,7 +218,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(engine): define checked money and typed identities.
   - Recommended task executor category: quick; contained primitive module and direct tests.
 
-- [ ] 3. Specify the generic game engine and typed room adapter boundary
+- [x] 3. Specify the generic game engine and typed room adapter boundary
   - What to do / Must NOT do: Create backend/src/engine/traits.rs, nlhe/mod.rs shell and protocol/adapter.rs contract with synchronous GameEngine associated types and C-3 pending/commit outcome lifecycle. Define immutable participant snapshot and outcome data, typed engine errors and legal action bounds. Room-facing generic interfaces must not branch on poker rules, invoke premature showdown or depend on SQLx/networking. Add fake-engine contract tests, not another product game.
   - Closes: GAP-1,GAP-5,GAP-8.
   - Parallelization: Wave1; depends2; blocks4,9,17,42.
@@ -214,7 +229,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(engine): define generic game and pending outcome contracts.
   - Recommended task executor category: deep-high; cross-module extensibility and settlement invariants share one contract.
 
-- [ ] 4. Generate versioned REST/WS DTOs, schemas and serialization fixtures
+- [x] 4. Generate versioned REST/WS DTOs, schemas and serialization fixtures
   - What to do / Must NOT do: Create backend/src/protocol/{dto,events,errors,export}.rs, backend/tests/protocol_contract.rs, frontend/src/types/generated and JSON schemas using ts-rs plus serde-compatible schema generation. Define C-6 envelopes/events/amounts and stable typed errors. Generated files must derive from explicit safe transport types, never authoritative state; generate schema/TS deterministically and test actual JSON fixtures. Add frontend runtime validators against generated schemas (Ajv or equivalently pinned JSON-schema validator), not blind casts.
   - Closes: GAP-1,GAP-5,GAP-8.
   - Parallelization: Wave1; depends2,3; blocks12,18,25,30,42. Own generated artifacts.
@@ -225,7 +240,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(protocol): generate safe versioned client contracts.
   - Recommended task executor category: deep-high; serialization, generated types and private-state boundary must agree.
 
-- [ ] 5. Create shared SQLite migrations and durability-safe initialization
+- [x] 5. Create shared SQLite migrations and durability-safe initialization
   - What to do / Must NOT do: Add backend/migrations/0001_identity_and_results.sql and backend/src/db/{mod,connection}.rs. Tables: users, user_stats, sessions, completed_hands and registered hand_results; required PK/FK/unique/check constraints from C-5/C-8. Initialize one pool/path, WAL/FULL/foreign keys/busy timeout, embedded automatic migrations and SQLite patch/version check. Session token storage is hashed; no guest stats, balances or partial hands persisted.
   - Closes: GAP-3,GAP-6,GAP-7.
   - Parallelization: Wave1; depends2; blocks13,14,38.
@@ -236,7 +251,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(db): establish durable identity and completed hand schema.
   - Recommended task executor category: quick; one migration and its narrowly scoped initializer/test surface.
 
-- [ ] 6. Implement validated chip configuration, exact change and inventory exchanges
+- [x] 6. Implement validated chip configuration, exact change and inventory exchanges
   - What to do / Must NOT do: Add backend/src/engine/chips/{config,inventory,change,cache}.rs and backend/tests/chip_math.rs. Implement C-2 automatic playable distribution, fixed custom template, greedy only for the proven divisibility chain, bounded exact custom DP/cache and manual overpayment/refund. Bank exchanges preserve value; preserve initial custom counts, do not force denomination-count conservation or let rendering limit actual chips. Bounded solver work is off-runtime and tested at the circulating-value cap.
   - Closes: GAP-2,GAP-8.
   - Parallelization: Wave1; depends2; blocks9,11,16,25,28.
@@ -247,7 +262,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(chips): implement exact bounded inventories and change.
   - Recommended task executor category: deep-high; exact optimality, bounded complexity and virtual-bank conservation share invariants.
 
-- [ ] 7. Implement a unique 52-card deck and fail-closed cryptographic shuffling
+- [x] 7. Implement a unique 52-card deck and fail-closed cryptographic shuffling
   - What to do / Must NOT do: Add backend/src/engine/cards.rs and nlhe/deck.rs with ranks/suits, unbiased shuffle, burns and injected deterministic test entropy. Use fallible OsRng with compatible cryptographic PRNG; refuse start on entropy failure. No externally selectable seed, predictable fallback, shuffle logs or modulo-biased sampling.
   - Closes: GAP-1.
   - Parallelization: Wave2; depends2; blocks9; can parallelize8.
@@ -258,7 +273,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(nlhe): add secure deck and dealing primitives.
   - Recommended task executor category: quick; contained deck module with explicit entropy adapter.
 
-- [ ] 8. Build a bitwise hand evaluator with an independent correctness oracle
+- [x] 8. Build a bitwise hand evaluator with an independent correctness oracle
   - What to do / Must NOT do: Add backend/src/engine/nlhe/evaluator.rs and backend/tests/hand_evaluation.rs. Packed category/kicker score covers five-card evaluation and best5 of7 (21 subsets), including ace-low straight and suit-neutral ties. Add independent straightforward test evaluator, known fixtures, exhaustive five-card category histogram and sampled seven-card comparisons. Benchmark actual release evaluator; optimize only if measured engine/load goals require it, without changing semantics.
   - Closes: GAP-1,GAP-8.
   - Parallelization: Wave2; depends2; blocks11; can parallelize7,9,10.
@@ -269,7 +284,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(nlhe): evaluate hands with exhaustive ranking coverage.
   - Recommended task executor category: deep-low; correctness can be settled by exhaustive and orthogonal tests.
 
-- [ ] 9. Implement hand participation, dealing and button/blind progression
+- [x] 9. Implement hand participation, dealing and button/blind progression
   - What to do / Must NOT do: Add backend/src/engine/nlhe/{state,seating,deal}.rs and backend/tests/hand_lifecycle.rs. Freeze dealt participants/start stacks, implement2-10-player positions/streets, short blind all-ins, heads-up special ordering and transitions into heads-up under C-3/C-4. Sitting-out/new players are excluded until eligible next hand. No network clock or storage coupling.
   - Closes: GAP-1,GAP-6.
   - Parallelization: Wave2; depends3,6,7; blocks10,17; can parallelize8.
@@ -280,7 +295,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(nlhe): define participant and blind lifecycle.
   - Recommended task executor category: deep-high; positional transitions and frozen-hand membership depend on invariants.
 
-- [ ] 10. Implement the complete NLHE betting state machine and per-player raise rights
+- [x] 10. Implement the complete NLHE betting state machine and per-player raise rights
   - What to do / Must NOT do: Add backend/src/engine/nlhe/betting.rs and backend/tests/betting_rounds.rs. Implement fold/check/call/bet-to/raise-to/all-in, turn ownership, full increments, cumulative short-all-in reopening per player, BB option, short calls, street completion, no-further-betting runout and one-survivor resolution. Illegal actions return typed errors without mutation. Keep this cohesive algorithm in one task; do not use one global reopened flag or treat blind posting as voluntary action.
   - Closes: GAP-1,GAP-2,GAP-5.
   - Parallelization: Wave2; depends9; blocks11,12,17; can parallelize8 on separate files.
@@ -291,7 +306,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(nlhe): implement authoritative no-limit betting progression.
   - Recommended task executor category: ultrabrain; one tightly coupled betting correctness problem, not independently splittable flags.
 
-- [ ] 11. Resolve side pots, unmatched refunds, ties and pending awards
+- [x] 11. Resolve side pots, unmatched refunds, ties and pending awards
   - What to do / Must NOT do: Add backend/src/engine/nlhe/{pots,settlement}.rs and backend/tests/pot_settlement.rs. Form contribution layers including folded money, calculate eligible winners, return unmatched excess, independently distribute each tied pot and odd remainder clockwise left of button. Produce immutable PendingOutcome/end inventories and checked net results; commit_outcome publishes exact prepared awards only once. Do not award before C-8 confirmation or merge side pots before splitting.
   - Closes: GAP-1,GAP-2,GAP-6.
   - Parallelization: Wave2; depends6,8,10; blocks12,13,22.
@@ -302,7 +317,8 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(nlhe): settle exact pots into immutable pending outcomes.
   - Recommended task executor category: deep-high; conservation and durable-award separation must be argued together.
 
-- [ ] 12. Implement private player views and explicit showdown disclosure
+- [x] 12. Implement private player views and explicit showdown disclosure
+  - Verification receipt: parent reviewed projection and seat-ownership repair 3793594, independently reran all fourteen privacy/seat regressions, full 162 Rust tests and six doctests, fmt, strict Clippy and build. Tasks11-14 subsequently delivered to ROOT at 8e133c1 with 199 combined Rust tests and six doctests passing. Rust LSP timed out; compiler gates passed.
   - What to do / Must NOT do: Add backend/src/engine/nlhe/view.rs and backend/tests/state_masking.rs. Project safe DTOs with own cards, public board/pots, own legal bounds and approved public reveals; no opponents' hidden/folded cards, burns or deck. Automate all-live reveal only at contested showdown and keep uncontested winner private. Ensure errors and settling views cannot expose uncommitted awards/private internals. Test serialized payloads recursively, not just rendered fields.
   - Closes: GAP-1,GAP-5.
   - Parallelization: Wave2; depends4,10,11; blocks18,24,29.
@@ -313,7 +329,8 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(nlhe): project recipient-safe state and showdown reveals.
   - Recommended task executor category: deep-low; serialized evidence can settle privacy behavior.
 
-- [ ] 13. Implement atomic completed-hand storage and idempotent statistics
+- [x] 13. Implement atomic completed-hand storage and idempotent statistics
+  - Verification receipt: preserved draft recovered through 704a97f; parent reviewed all ten owned paths, reran 163 Rust tests plus six doctests, fmt and strict Clippy, and independently reran both required exact filters (one passing case each). Tasks11-14 subsequently delivered to ROOT at 8e133c1 with 199 combined Rust tests and six doctests passing.
   - What to do / Must NOT do: Add backend/src/db/{hands,stats,persistence}.rs and backend/tests/completed_results.rs. Canonically hash frozen outcomes; in one transaction insert hand marker, every registered participant result and aggregates conditional on NEW hand insertion. Existing identical hand returns AlreadyCommitted; changed payload rejects without updates. C-8 net/win/showdown definitions are normative. Provide bounded shared writer coordination and injectable test failure/ambiguous acknowledgement adapters; no partial-hand flushing, guest profile results or private-card history.
   - Closes: GAP-3,GAP-6,GAP-7.
   - Parallelization: Wave3; depends5,11; blocks15,22,40; parallel14/16/17 when ready.
@@ -324,7 +341,7 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(db): atomically persist idempotent completed hand statistics.
   - Recommended task executor category: deep-high; ambiguous commit and aggregate identity require a single transactional contract.
 
-- [ ] 14. Implement registered, guest and bootstrap session security
+- [x] 14. Implement registered, guest and bootstrap session security
   - What to do / Must NOT do: Add backend/src/auth/{passwords,sessions,csrf,principal,limits}.rs and backend/tests/auth_security.rs. Implement C-5 Argon2id/off-runtime hash limit, hashed opaque tokens, DB registered sessions, bounded ephemeral guest/bootstrap sessions, expiry/rotation, exact Origin and CSRF policy, cookies, rate limits and logout revocation hooks. Guest UUID/name alone never authenticates. No JWT/localStorage token shortcut, hardcoded secret or cross-device guest recovery.
   - Closes: GAP-3,GAP-5.
   - Parallelization: Wave3; depends5; blocks15,16,18; parallel13.
@@ -335,7 +352,11 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(auth): secure registered and ephemeral guest sessions.
   - Recommended task executor category: deep-low; official security contracts and adversarial tests settle implementation choices.
 
-- [ ] 15. Expose authenticated session, account and lifetime statistics endpoints
+- [x] 15. Expose authenticated session, account and lifetime statistics endpoints
+  - Delivered MAIN verification: independent AdversarialVerify confirmed / APPROVE atb926f472,237 Rust+7docs and11 actual curl requests/67assertions; original malformed-path rejection resolved. Parent reread audit/fix and reran21 API/actor cases. See task-15-audit.md delivered-MAIN recheck. MAIN-only work; no sibling execution.
+  - Gate repair: independent malformed-path REJECT repaired at173cc94c0c34e17fa2b74315a9124a457ef6fd4b with Result<Path,PathRejection> mapping and2 router regressions;209 Rust+6docs,5curl/26assertions pass. Parent reran14 API/protocol tests. Independent fix recheck pending; original REJECT retained in task-15-audit.md.
+  - Recovery progress: retained Task15 implementation completed at4686e7c909dffa0aad4d3711fae3a1462cc0c5d9;207 Rust tests+6 doctests,77 frontend tests and26 real HTTP requests/91 assertions claimed. Independent verification pending; no main delivery claimed. Executor session ses_eb78dd8a0ffeHVf2ssm3HYu5ZZ.
+  - Recovery: task15 worktree exists at baseline 8e133c1; session ses_ebad7faebffe3VEua39M2Un8gB completed baseline verification only. Continue that session. Protocol-owned scope is authorized to add GuestStatsUnavailable / GUEST_STATS_UNAVAILABLE, return guest GET own-stats HTTP403 in the existing Error envelope, regenerate schema/TS, and test fixtures/validators; bootstrap/unauthenticated remains401, registered stats unchanged.
   - What to do / Must NOT do: Add backend/src/api/{session,auth,stats}.rs and backend/tests/auth_api.rs. Implement GET session and register/login/guest/logout/me-stats with C-5 validation and C-8 definitions; typed JSON errors/statuses, no stack/account changes while seated. Guests see a clear nonpersistent-stats response; no user enumeration or arbitrary-user stats access. Logout triggers connection revocation through the established hook.
   - Closes: GAP-3,GAP-6.
   - Parallelization: Wave3; depends13,14; blocks26,27; parallel16/17/18.
@@ -346,7 +367,9 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(api): expose identity and lifetime statistics flows.
   - Recommended task executor category: quick; thin endpoint wiring over completed repositories/security.
 
-- [ ] 16. Implement bounded room registry, code/password admission and initial stacks
+- [x] 16. Implement bounded room registry, code/password admission and initial stacks
+  - Delivered into MAIN atb926f472 with source blobs preserved and combined237 Rust+7docs gates passing; earlier isolated-delivery notes below are historical.
+  - Verification: independent AdversarialVerify confirmed / APPROVE at36b45217c5592ac6c01a1283fc88fa8b60b24066, 212 tests plus6 doctests, full fmt/Clippy/check/build and13 standalone public-API scenarios; parent read all15 paths, reran10 admission/settings/cancellation tests and fmt. Rust LSP timed out. Integration into ROOT remains a separate pending delivery step; do not reimplement. See task-16-audit.md.
   - What to do / Must NOT do: Add backend/src/ws/{registry,admission}.rs and backend/tests/room_admission.rs. One shared registry creates typed room handles/incarnations/codes with limits; validate C-2/C-4 settings and admission passwords off-runtime; creator admin/seat and initial inventories are authoritative. Maintain membership bound to principals, not code alone. No distributed registry, guessed room access or duplicate seat claims.
   - Closes: GAP-2,GAP-3,GAP-5.
   - Parallelization: Wave3; depends6,14; blocks17,19; parallel13/15.
@@ -357,7 +380,10 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(rooms): add bounded registry and authenticated admission.
   - Recommended task executor category: deep-low; observed concurrency tests and documented limits settle registry behavior.
 
-- [ ] 17. Build the generic room actor, monotonic turns and stale-timer guards
+- [x] 17. Build the generic room actor, monotonic turns and stale-timer guards
+  - Delivered MAIN verification: independent AdversarialVerify confirmed / APPROVE atb926f472,all23 actor paths reviewed,237 Rust+7docs,5 actor repetitions and real/fake mailbox plus orthogonal admission/deadline/receipt probes. Parent read audit/core implementation and reran21 API/actor cases. See task17-audit.md; actual durable DB integration still belongs22.
+  - Current progress: retained actor completed/committed at52c8e08ba522daad24cd622784cd22793b5e0c60;227 Rust tests+7docs and real/fake mailbox consumer claimed, parent reran26 library/actor cases. Independent approval pending; see task17-learnings.md. Do not reimplement.
+  - Recovery progress: worker access recovered for Task15; retry actor from independently verified Task16 commit36b4521, preserving any physical draft if present.
   - What to do / Must NOT do: Add backend/src/ws/{actor,commands,clock}.rs and backend/tests/room_actor.rs. Own E through RoomActor<E>; use bounded inbox and typed system commands, C-7 deadline precedence/check-or-fold, generation guards and generic pending settlement interface. Do not hold locks across network IO, block the actor on a long database future, let a stale timer affect another hand or let clients manufacture system commands.
   - Closes: GAP-1,GAP-5,GAP-8.
   - Parallelization: Wave3; depends3,9,10,16; blocks18,20,21,22,36; parallel13/15.
@@ -368,7 +394,11 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(ws): serialize room actions and authoritative timers.
   - Recommended task executor category: deep-high; timer/action ordering and generic actor state require invariant-based design.
 
-- [ ] 18. Authenticate WebSockets and emit only recipient-safe bounded messages
+- [x] 18. Authenticate WebSockets and emit only recipient-safe bounded messages
+  - Delivered MAIN approval: independent AdversarialVerify confirmed / APPROVE at2a93434880a49787f20e99da3016c5247d6e7e08;275 Rust+7docs,200 frontend, exact filters1each,48 socket cases and4 actual128-hand slow-reader stress runs with healthy256criticalevents each. Fresh actualHTTP/WS consumer proved privacy/denials/logout and current-turn revision-only rejection. Parent read coretransport/fix and reran12socket cases. See task18-audit.md. Future19-24/release not certified.
+  - Current transport draft exists in MAIN (handler/connection/codec/delivery/actor transport/budgets and ws_security tests); parent ran10 real-socket tests successfully. Before approval, resolve Delivery::push/bind try_lock contention closing healthy sockets, then finish full gates/manual wire/independent review. No Task18 completion yet.
+  - Incremental progress:18a required revision DTO/generated contracts and18b bounded outbound queue implemented in MAIN, independently parent-read and tested257 Rust/200 frontend cases plus both actual public-library consumers. Actual authenticated connection/handler18c and original real-socket gates remain pending; parent18 is NOT complete. See task18ab-parent-verification.md.
+  - Contract decision resolved: add required decimal-string player_action revision and regenerate canonical contracts under Task18 ownership; preserve actor stale-revision validation. Continue session ses_eae9449e6ffeA8WlvhmIgwMDXu, no more investigation-only escalation for this settled choice.
   - What to do / Must NOT do: Add backend/src/ws/{handler,connection,codec}.rs and backend/tests/ws_security.rs. Enforce session/Origin/subprotocol then timed CSRF hello; authorize each subscription/action. Connect safe views12 to bounded/coalescing writers, heartbeat and limits from C-6; logout/expiry kills session sockets. Before valid hello send no room/private state; no credential in query string, raw DTO dump logs or room-wide unmasked broadcast.
   - Closes: GAP-1,GAP-3,GAP-5.
   - Parallelization: Wave3; depends4,12,14,17; blocks19,23,24,30; parallel15.
@@ -380,6 +410,9 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Recommended task executor category: deep-low; framework docs and wire-level tests establish correctness.
 
 - [ ] 19. Expose live lobby discovery, room creation and code joining
+  - Settled prerequisite19c: implement budgeted immutable shared solver leases (C2 resolution) so production custom-room actors can borrow tables synchronously without violating cache ownership or limiting active custom configurations to8; then resume19b actual API/lobby service. Reuse original non-Clone ChangeTable and one shared service cache/worker.
+  - [x] 19a bounded multipart prerequisite delivered atb675ff2:286 Rust+7docs/239 frontend claimed, parent read core DTO/chunker/atomicqueue/assembler and regressions, reran11 Rust cases+39 frontend cases including actual Rust-to-TS128-room queue-frame reconstruction. No parent19 completion until real API/lobby19b and independent gate.
+  - Settled prerequisite19a: implement bounded multipart lobby protocol/chunker/atomic queue batch and pure client assembler (C6 resolution), then19b actual HTTP/live-lobby service. Concrete current full event measured68051bytes for128 valid64-ASCII names and117203bytes for128 valid64-four-byte names. Preserve existing caps and settings rather than closing healthy subscribers at supported sizes.
   - What to do / Must NOT do: Add backend/src/api/rooms.rs, ws/lobby.rs and backend/tests/lobby_api.rs. GET/POST rooms, ID/code admission endpoints, subscribe_lobby snapshots/counts/status/stakes/chip mode/password flag use registry and actor truth. Lobby updates contain public summaries only. Reject anonymous/CSRF-invalid mutations, do not reveal password hashes/private cards or substitute copied counts for active actor state.
   - Closes: GAP-3,GAP-5.
   - Parallelization: Wave4; depends16,18; blocks20,24,27,28; parallel23 once ready.
@@ -445,7 +478,11 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; test(multiplayer): verify real socket gameplay and privacy boundaries.
   - Recommended task executor category: deep-low; real-surface integration tests are the deliverable.
 
-- [ ] 25. Implement exact frontend chip utilities and Rust/TypeScript parity fixtures
+- [x] 25. Implement exact frontend chip utilities and Rust/TypeScript parity fixtures
+  - Delivered into MAIN atb926f472: approved17 chip paths match source,192 combined frontend tests plus2 actual Chromium worker cases pass; earlier isolated-delivery notes below are historical. No work outside MAIN.
+  - Verification receipt: independent audit APPROVE at 2cf34c8; parent read all seventeen owned paths and reran 191 frontend tests including real Rust fixture regeneration, default lint, typecheck, build and two real Chromium worker cases. TypeScript LSP unavailable with prior install decline. Verified in isolated worktree; ROOT integration remains separate.
+  - Delivery recovery: Wave1 holds the first approved five-path utility patch staged after a cherry-pick committer-identity failure. Retain those exact incoming paths, finish the interrupted pick with process-local Atlas identity, then replay the remaining six commits; ROOT remains at 8e133c1 until combined gates pass.
+  - Integration recovery verified by read-only worker: Wave1 already contains all7 approved patches ataf9aebb73e5571b58d916834762da7c53de00bb5 with identical17-path source content;86 chip cases and Rust fixture exporter pass. Do not replay patches. Broader combined QA and main delivery remain pending.
   - What to do / Must NOT do: Add frontend/src/utils/{money,chips,change}.ts and chips.test.ts. Parse/format bigint amounts, automatic playable distributions, custom minimum-chip selection and manual debit/change previews within C-2 bounds. Rust exports golden chip fixtures as part of6/4; consume them and independent [1,3,4] counterexamples. Run expensive custom preview/cache in a bounded Web Worker and avoid rebuilding on every slider move. No floating balances, unbounded DP or browser preview used as authority.
   - Closes: GAP-2,GAP-4,GAP-8.
   - Parallelization: Wave5; depends4,6; blocks28,31,32,39; parallel26/30 when ready.
@@ -456,7 +493,8 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - Commit: Y; feat(client): implement exact chip arithmetic and parity fixtures.
   - Recommended task executor category: deep-low; shared fixtures and bounded algorithm tests settle frontend arithmetic.
 
-- [ ] 26. Build the accessible application shell and session-based landing flows
+- [~] 26. Build the accessible application shell and session-based landing flows
+  - Execution blocker: visual worker calls timed out without product files and session metadata is unavailable. Retry bounded design/primitives increment first, then connect auth flows; no completed UI claim from timed-out calls.
   - What to do / Must NOT do: Add frontend/src/pages/{Landing,Login,Register}.tsx, components/AppShell.tsx, hooks/useAuth.ts, stores/auth.ts and typed REST client/router. Implement bootstrap CSRF, register/login/guest/logout, session restore, safe error/loading states and identity badges. Use cookies and in-memory CSRF, not credential localStorage. Do not show authenticated pages before session resolution or change identity while seated. All user-visible strings/comments are English.
   - Closes: GAP-3,GAP-4.
   - Parallelization: Wave5; depends15; blocks27,28,29,30; parallel25.
@@ -642,6 +680,21 @@ Preflight in worker: verify working directory, read actual ancestor/project AGEN
   - QA failure: cargo test --manifest-path backend/Cargo.toml --test plugin_adapter malformed_plugin_action_and_private_view_are_rejected -- --exact --nocapture; node deploy/check-docs.mjs --case release-secrets-and-scope --evidence-dir E/task-42-release. Evidence E/task-42-failure.log.
   - Commit: Y; test(release): rehearse clean hosting and engine extension boundaries.
   - Recommended task executor category: deep-low; generic adapter plus actual release rehearsal is settled through tests.
+
+- [x] 43. Consolidate into MAIN and retire HostedPoker-wt under the user's single-checkout override
+  - Consolidation complete atb926f472007a6486f7f56c165a3ebf40ce857a2f: latest15fix/16/17/25 active in MAIN;2174 original files SHA256-preserved under ignored .omo/evidence/worktree-consolidation, all branches/commits retained,237 Rust+7docs/192 frontend/2 Chromium cases pass. Parent reran34 MAIN integration tests and typecheck.
+  - Owner closeout: user confirms the old sibling branch has been cleared and this task is done. The earlier Windows recycling failure is historical; no further sibling deletion or work is required or authorized. Continue development only in MAIN.
+
+- [ ] 44. Verify and repair registered WebSocket idle-activity renewal
+  - Parent review follow-up: initial9-file implementation and15 actual idle tests exist, but activity helper returns on AuthError::Unavailable and supervisor respond() globally fail-closes that error. Reproduce actual metadata-touch SQLITE_BUSY timeout while original lease still valid, then preserve C7 snapshot service without extending authority on failed maintenance; typed nonfatal session-maintenance storage path may be added narrowly, while credential mutation/invariant ambiguity remains fatal. Full review pending; no44 approval yet.
+  - Parent source finding: connection read processes valid commands/Pongs without reauthenticating/touching the session; SessionLease::is_valid is read-only, while auth State::resolve/store::touch are the only registered idle-renewal path. Reproduce whether active registered sockets incorrectly expire12h after upgrade, then repair with a bounded coalesced per-connection renewal future using existing AuthService::authenticate on valid client activity. Keep DB touch off the command/snapshot critical path, preserve7d absolute and guest24h expiry, never resurrect revoked/expired tokens, no credential logging or new authority.
+  - Scope: ws/connection.rs, handler.rs token retention and focused private activity helper/new idle tests only; no API/registry/lobby/module-export overlap with19b. All work MAIN/shared cache; strict gates and actual trusted-clock socket proof, including responsive snapshots while auth DB touch is blocked. Existing18 approval remains historical, final release cannot pass with44 unfinished.
+
+- [x] 45. Drastically reduce MAIN generated disk footprint and prevent immediate regrowth
+  - Completion receipt: disk-cleanup-result.md records 54282829524 to340382594 apparent bytes, 50491777024 bytes volume free-space gain, 4736 original non-cache files hash-checked without differences during cleanup, unchanged HEAD/index and a passing three-test lean-profile smoke. Parent recheck found only two transient continuation-state markers different; no source/data/archive differences. Shared .cargo/config.toml retains debug assertions and overflow checks. No full rebuild was needed for cleanup verification.
+  - Pause build/source workers; report measured per-directory/cache/symbol/incremental sizes and free-space change, without traversing external/reparse targets. Preserve all current source/WIP/history/env/databases and the ignored worktree-consolidation archive with before/after checks.
+  - Remove only verified generated MAIN Cargo targets and duplicate disposable outputs, not source or the sibling directory. Keep the single normal frontend dependency installation unless it is the meaningful bottleneck. Configure one shared MAIN Cargo target and low-disk dev/test profiles (debug symbols off, incremental off) using documented Cargo settings; preserve overflow/debug assertions and production release behavior.
+  - Verify the profile with metadata/a tiny isolated no-dependency compiler smoke, not a huge immediate rebuild; provide measured before/after footprint and preservation receipt. Backend19c/44 resume only after this priority cleanup, with their partial code preserved and no completion claim inferred from cancellation.
 
 ## Final verification wave
 > Runs in parallel after ALL todos. ALL must APPROVE. Surface results and wait for the user's explicit okay before declaring complete.
