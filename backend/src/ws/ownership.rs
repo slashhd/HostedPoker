@@ -12,6 +12,7 @@ use tokio::sync::oneshot;
 
 pub(super) trait AdmissionPort: Debug + Send + Sync {
     fn submit(&self, request: AdmissionRequest) -> Result<(), AdmissionError>;
+    fn summary(&self, request: super::lobby::SummaryRequest) -> Result<(), AdmissionError>;
 }
 
 pub(super) struct AdmissionRequest {

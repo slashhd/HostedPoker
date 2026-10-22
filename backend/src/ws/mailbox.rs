@@ -106,6 +106,11 @@ impl<Engine: RoomGame> ActorHandle<Engine> {
 }
 
 impl<Engine: RoomGame + 'static> AdmissionPort for ActorHandle<Engine> {
+    fn summary(&self, request: super::lobby::SummaryRequest) -> Result<(), AdmissionError> {
+        self.send(Message::PublicSummary(request))
+            .map_err(|_| AdmissionError::Unavailable)
+    }
+
     fn submit(&self, request: AdmissionRequest) -> Result<(), AdmissionError> {
         self.sender
             .try_send(Message::Admit(request))

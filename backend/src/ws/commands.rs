@@ -86,6 +86,7 @@ pub struct Snapshot<View> {
 }
 
 pub(super) enum Message<Engine: RoomGame> {
+    PublicSummary(super::lobby::SummaryRequest),
     Start(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
     Action {
         session: SessionLease,

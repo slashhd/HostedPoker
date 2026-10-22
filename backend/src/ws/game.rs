@@ -32,6 +32,8 @@ pub struct SeatBalance {
 /// Room-facing engine operations. Rejections must leave the engine unchanged.
 /// Implementations own eligibility, timeout policy and all spendable balances.
 pub trait RoomGame: GameEngine {
+    /// Card-free current progression; must not construct a recipient/private view.
+    fn public_phase(&self) -> crate::protocol::dto::views::Phase;
     /// Adds an undealt reservation without changing existing hand participants.
     /// # Errors
     /// Rejects invalid or occupied seats without mutation.

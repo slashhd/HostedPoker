@@ -29,6 +29,14 @@ struct Transition {
 impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn dispatch(&mut self, message: Message<Engine>) -> Result<(), ActorError> {
         match message {
+            Message::PublicSummary(request) => {
+                let result = if request.session.is_valid() {
+                    Ok((self.members.len(), self.engine.public_phase()))
+                } else {
+                    Err(crate::auth::AuthError::Session.into())
+                };
+                drop(request.reply.send(result));
+            }
             Message::Start(session, reply) => {
                 drop(reply.send(self.start(&session)));
             }

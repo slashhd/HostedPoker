@@ -142,6 +142,10 @@ impl GameEngine for NlheGame {
 }
 
 impl RoomGame for NlheGame {
+    fn public_phase(&self) -> crate::protocol::dto::views::Phase {
+        crate::protocol::nlhe::public_phase(self.state.public_phase())
+    }
+
     fn admit(&mut self, grant: SeatGrant) -> Result<(), EngineError> {
         let seat =
             SeatIndex::new(usize::try_from(grant.index).map_err(|_| EngineError::IllegalAction)?)

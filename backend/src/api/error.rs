@@ -51,6 +51,43 @@ impl From<AuthError> for ApiError {
         }
     }
 }
+impl From<crate::ws::admission::AdmissionError> for ApiError {
+    fn from(error: crate::ws::admission::AdmissionError) -> Self {
+        use crate::ws::admission::AdmissionError;
+        match error {
+            AdmissionError::Auth(error) => error.into(),
+            AdmissionError::Settings(_) => {
+                Self(StatusCode::BAD_REQUEST, ProtocolError::InvalidSettings {})
+            }
+            AdmissionError::Chips(_) | AdmissionError::Money(_) => {
+                Self(StatusCode::BAD_REQUEST, ProtocolError::InsufficientChips {})
+            }
+            AdmissionError::Password => {
+                Self(StatusCode::FORBIDDEN, ProtocolError::InvalidPassword {})
+            }
+            AdmissionError::Room => Self(StatusCode::NOT_FOUND, ProtocolError::RoomUnavailable {}),
+            AdmissionError::Full => Self(StatusCode::CONFLICT, ProtocolError::RoomFull {}),
+            AdmissionError::RoomLimit | AdmissionError::Limited => {
+                Self(StatusCode::TOO_MANY_REQUESTS, ProtocolError::RateLimited {})
+            }
+            AdmissionError::Solver(_) | AdmissionError::Unavailable => Self::internal(),
+        }
+    }
+}
+impl From<crate::ws::runtime::RuntimeError> for ApiError {
+    fn from(error: crate::ws::runtime::RuntimeError) -> Self {
+        use crate::ws::runtime::RuntimeError;
+        match error {
+            RuntimeError::Admission(error) => error.into(),
+            RuntimeError::Full => {
+                Self(StatusCode::TOO_MANY_REQUESTS, ProtocolError::RateLimited {})
+            }
+            RuntimeError::Actor(_) | RuntimeError::Task(_) | RuntimeError::Stopped => {
+                Self::internal()
+            }
+        }
+    }
+}
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         (

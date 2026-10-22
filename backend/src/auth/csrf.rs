@@ -73,6 +73,11 @@ impl RequestPolicy {
         Ok(())
     }
 
+    pub(crate) fn checked_token(&self, proof: MutationProof) -> Result<SessionToken, AuthError> {
+        self.check(&proof)?;
+        Ok(proof.token)
+    }
+
     /// Builds a host-only cookie. The returned secret-bearing string must not be logged.
     #[must_use]
     pub fn cookie(&self, token: &SessionToken) -> String {

@@ -32,11 +32,13 @@ pub struct CreateRoom {
     pub password: Option<Password>,
 }
 
-/// Both selectors follow the identical password and membership path.
+/// All selectors follow the identical password and membership path.
 #[derive(Debug, Clone)]
 pub enum JoinTarget {
     /// Exact room lifetime, rejecting stale incarnations.
     Room(RoomIdentity),
+    /// Current lifetime selected by a REST room identifier.
+    Id(crate::engine::ids::RoomId),
     /// Eight-character unambiguous code.
     Code(String),
 }

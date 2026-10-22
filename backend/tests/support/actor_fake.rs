@@ -109,6 +109,19 @@ impl GameEngine for FakeGame {
 }
 
 impl RoomGame for FakeGame {
+    fn public_phase(&self) -> backend::protocol::dto::views::Phase {
+        use backend::protocol::dto::views::Phase;
+        if self.lifecycle.pending().is_some() {
+            Phase::Settling {}
+        } else if self.lifecycle.committed().is_some() {
+            Phase::ResultDisplay {}
+        } else if self.current_actor().is_some() {
+            Phase::Preflop {}
+        } else {
+            Phase::Waiting {}
+        }
+    }
+
     fn admit(&mut self, grant: SeatGrant) -> Result<(), EngineError> {
         let player = grant.participant.player_id();
         if self.seats.contains_key(&player) {

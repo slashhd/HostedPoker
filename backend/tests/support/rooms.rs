@@ -35,12 +35,18 @@ pub fn address(value: u32) -> IpAddr {
 
 impl Fixture {
     pub async fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        Self::with_clock(Arc::new(SystemClock)).await
+    }
+
+    pub async fn with_clock(
+        clock: Arc<dyn openholdem_backend::auth::Clock>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let disk = TemporaryDatabase::new()?;
         let database = Database::open(&disk.path()).await?;
         let (service, runtime) = AuthRuntime::start(
             &database,
             RequestPolicy::new(ORIGIN, TransportSecurity::Https)?,
-            Arc::new(SystemClock),
+            clock,
         )
         .await?;
         let registry = RoomRegistry::new(database.clone(), service.clone());

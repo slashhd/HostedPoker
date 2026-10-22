@@ -63,7 +63,9 @@ impl Fixture {
         let policy = RequestPolicy::new(ORIGIN, TransportSecurity::Https)?;
         let (service, runtime) =
             AuthRuntime::start(&database, policy.clone(), clock.clone()).await?;
-        let app = router(ApiState::new(service.clone(), database.clone(), policy));
+        let registry =
+            openholdem_backend::ws::registry::RoomRegistry::new(database.clone(), service.clone());
+        let app = router(ApiState::new(registry, policy));
         Ok(Self {
             app,
             service,

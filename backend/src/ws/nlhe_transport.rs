@@ -129,7 +129,9 @@ pub(super) fn now() -> Result<UnixMillis, ActorError> {
     Ok(Counter::new(u64::try_from(millis).map_err(|_| ActorError::Invariant)?).into())
 }
 
-fn settings(room: &super::settings::RoomSettings) -> Result<settings::RoomSettings, ActorError> {
+pub(super) fn settings(
+    room: &super::settings::RoomSettings,
+) -> Result<settings::RoomSettings, ActorError> {
     let bounds = room.bounds();
     let chip_mode = if !room.visuals() {
         ChipMode::Numeric {}

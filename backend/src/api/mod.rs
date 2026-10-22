@@ -2,12 +2,15 @@
 mod auth;
 pub(crate) mod error;
 pub(crate) mod headers;
+pub mod room_mutations;
+mod rooms;
 mod session;
 mod stats;
 
 use crate::{
     auth::{AuthService, RequestPolicy},
     db::Database,
+    ws::registry::RoomRegistry,
 };
 use axum::{
     Router,
@@ -24,15 +27,17 @@ pub struct ApiState {
     auth: AuthService,
     database: Database,
     policy: RequestPolicy,
+    registry: RoomRegistry,
 }
 impl ApiState {
-    /// Uses the same database and request policy as the supplied auth service.
+    /// Reuses the registry's authentication and database owners for every HTTP route.
     #[must_use]
-    pub const fn new(auth: AuthService, database: Database, policy: RequestPolicy) -> Self {
+    pub fn new(registry: RoomRegistry, policy: RequestPolicy) -> Self {
         Self {
-            auth,
-            database,
+            auth: registry.auth.clone(),
+            database: registry.database.clone(),
             policy,
+            registry,
         }
     }
 }
@@ -44,20 +49,24 @@ pub fn router(state: ApiState) -> Router {
         .route("/api/v1/session", get(session::get))
         .route("/api/v1/auth/{operation}", post(auth::post))
         .route("/api/v1/me/stats", get(stats::get))
+        .route("/api/v1/rooms", get(rooms::get))
         .fallback(|| async { ApiError::not_found().into_response() })
         .method_not_allowed_fallback(|| async { ApiError::method().into_response() })
-        .layer(middleware::from_fn(
-            |request, next: middleware::Next| async move {
-                let mut response = next.run(request).await;
-                response
-                    .headers_mut()
-                    .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-                response.headers_mut().insert(
-                    "x-content-type-options",
-                    HeaderValue::from_static("nosniff"),
-                );
-                response
-            },
-        ))
+        .layer(middleware::from_fn(security_headers))
         .with_state(state)
+}
+
+async fn security_headers(
+    request: axum::extract::Request,
+    next: middleware::Next,
+) -> axum::response::Response {
+    let mut response = next.run(request).await;
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    response
 }

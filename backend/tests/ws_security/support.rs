@@ -102,16 +102,10 @@ impl Harness {
         room.enable_transport::<NlheTransport>(&actor)?;
         let task = tokio::spawn(room.run());
         let policy = RequestPolicy::new(ORIGIN, TransportSecurity::Https)?;
-        let app = router(ApiState::new(
-            fixture.service.clone(),
-            fixture.database.clone(),
-            policy.clone(),
-        ))
-        .merge(handler::router(WsState::new(
-            fixture.service.clone(),
-            fixture.registry.clone(),
-            policy,
-        )));
+        let app =
+            router(ApiState::new(fixture.registry.clone(), policy.clone())).merge(handler::router(
+                WsState::new(fixture.service.clone(), fixture.registry.clone(), policy),
+            ));
         let listener = tokio::net::TcpSocket::new_v4()?;
         listener.set_send_buffer_size(4096)?;
         listener.bind(address.parse()?)?;

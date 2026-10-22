@@ -13,6 +13,24 @@ use super::{
 use crate::engine::{ids::PlayerId, types::PlayerStatus};
 
 impl NlheState {
+    /// Card-free progression shared by recipient views and public discovery.
+    #[must_use]
+    pub const fn public_phase(&self) -> ViewPhase {
+        let Some(hand) = self.hand.as_ref() else {
+            return ViewPhase::Waiting;
+        };
+        match hand.betting().phase() {
+            BettingPhase::Acting(_) => ViewPhase::Playing(hand.deal().street()),
+            BettingPhase::Complete(_) => {
+                if self.committed_outcome().is_some() {
+                    ViewPhase::ResultDisplay
+                } else {
+                    ViewPhase::Settling
+                }
+            }
+        }
+    }
+
     /// Builds a fresh allowlisted view for an independently authorized room recipient.
     /// Undealt recipients get public facts, but no cards or actions. Does not authorize access.
     /// # Errors
@@ -21,7 +39,7 @@ impl NlheState {
         let mut view = PlayerView {
             recipient,
             hand_id: None,
-            phase: ViewPhase::Waiting,
+            phase: self.public_phase(),
             seats: self
                 .seats
                 .iter()
@@ -56,7 +74,6 @@ impl NlheState {
             .collect();
         let reveal = match hand.betting().phase() {
             BettingPhase::Acting(seat) => {
-                view.phase = ViewPhase::Playing(hand.deal().street());
                 let actor = hand
                     .players()
                     .iter()
@@ -70,17 +87,10 @@ impl NlheState {
                 }
                 false
             }
-            BettingPhase::Complete(end) => {
-                view.phase = if self.committed_outcome().is_some() {
-                    ViewPhase::ResultDisplay
-                } else {
-                    ViewPhase::Settling
-                };
-                match end {
-                    BettingEnd::Uncontested(_) => false,
-                    BettingEnd::Showdown => hand.deal().board().len() == 5,
-                }
-            }
+            BettingPhase::Complete(end) => match end {
+                BettingEnd::Uncontested(_) => false,
+                BettingEnd::Showdown => hand.deal().board().len() == 5,
+            },
         };
         for player in hand.players() {
             let principal = player.participant().player_id();

@@ -22,18 +22,30 @@ use uuid::Uuid;
 
 const ALPHABET: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(super) struct State {
+    pub lobby_revision: crate::engine::money::Revision,
     pub rooms: HashMap<RoomId, Arc<Room>>,
     pub codes: HashMap<String, RoomId>,
     pub limits: Limits,
 }
 
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            lobby_revision: crate::engine::money::Revision::new(0),
+            rooms: HashMap::new(),
+            codes: HashMap::new(),
+            limits: Limits::default(),
+        }
+    }
+}
+
 /// Startup-owned registry. Clone this handle, never construct one per room.
 #[derive(Debug, Clone)]
 pub struct RoomRegistry {
-    pub(super) database: Database,
-    pub(super) auth: AuthService,
+    pub(crate) database: Database,
+    pub(crate) auth: AuthService,
     pub(super) state: Arc<Mutex<State>>,
     pub(super) jobs: Arc<Semaphore>,
 }
@@ -150,6 +162,11 @@ impl RoomRegistry {
     fn resolve(&self, target: &JoinTarget) -> Result<Arc<Room>, AdmissionError> {
         let state = self.state.lock().map_err(|_| AdmissionError::Unavailable)?;
         match target {
+            JoinTarget::Id(id) => state
+                .rooms
+                .get(id)
+                .map(Arc::clone)
+                .ok_or(AdmissionError::Room),
             JoinTarget::Room(identity) => state
                 .rooms
                 .get(&identity.room_id)

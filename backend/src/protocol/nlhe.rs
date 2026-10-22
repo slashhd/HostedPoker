@@ -1,6 +1,9 @@
 //! Typed adaptation of an already masked projection. No authoritative engine input.
 
 mod values;
+pub(crate) fn public_phase(phase: crate::engine::nlhe::view::ViewPhase) -> views::Phase {
+    values::phase(phase, None).0
+}
 use super::{
     dto::{scalars, views},
     errors::ProtocolError,

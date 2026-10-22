@@ -101,14 +101,43 @@ or application credentials.
 ## Identity HTTP Adapter
 
 `api::router` exposes `GET /api/v1/session`, `POST /api/v1/auth/register`,
-`login`, `guest`, `logout`, and `GET /api/v1/me/stats`. Mutations use the
+`login`, `guest`, `logout`, `GET /api/v1/me/stats`, and `GET /api/v1/rooms`. Mutations use the
 corresponding generated `RestRequest` variant, exact configured Origin,
 `application/json` (optionally `; charset=utf-8`), the session cookie and
 `X-CSRF-Token`. Bodies are limited to 16 KiB. Unknown fields, endpoint/variant
 mismatches, query parameters and duplicate sensitive headers are rejected.
 Responses are JSON with `Cache-Control: no-store`.
 
-Successful mutations return a `session` response with rotated cookie and CSRF,
+`ApiState::new(registry, policy)` reuses the registry's shared auth and database
+owners. Room discovery requires a live registered or guest session, not a seat.
+It returns the existing whole `rooms.snapshot` DTO, including protected rooms
+with `locked: true`, never passwords, hashes, recipient views or game payloads.
+Lobby membership is read under the room owner; running-room occupancy and phase
+are queried through its bounded actor mailbox, including actors without WS
+transport. Closed owners report zero seats and `closed`. Reads fail rather than
+substitute stale metadata if an actor is unavailable. The registry lock is released
+before acquiring room locks, and no owner guard crosses an await. Captures share
+the existing 128-job budget and have a five-second overall actor-read deadline.
+Revision is a checked canonical decimal capture sequence, not a room revision
+or retained history; rooms are ordered by code. Each actor supplies its current
+serialized observation, not a simultaneous transaction across independent rooms.
+Room mutations are composed explicitly with
+`api::router(state.clone()).merge(api::room_mutations::router(state, rooms))`.
+Start `RoomRuntime::start(registry.clone())` once and retain its owner alongside
+`AuthRuntime`; shut rooms down before auth and DB. The mutation router exposes
+`POST /api/v1/rooms`, `/api/v1/rooms/join-by-code`, and `/api/v1/rooms/{id}/join`.
+All require a live registered/guest session and the existing constant-time CSRF
+policy. They return `joined_room` with the actual room and incarnation IDs,
+without rotating credentials. ID admission requires path/body agreement and
+resolves the current lifetime through the same password, capacity, rate and
+server-wide seat checks as code admission. Rejoining never resets a stack.
+Custom templates retain exact counts even with visuals disabled; numeric mode
+requires disabled visuals. Existing checked room settings validate all bounds.
+Only the discovery router installs the shared `/rooms` method fallback, avoiding
+conflicting Axum method fallbacks when merged. Live lobby subscriptions are not
+implemented by these routes; task 19 remains incomplete.
+
+Successful identity mutations return a `session` response with rotated cookie and CSRF,
 including logout, which returns a fresh bootstrap session. Seated source
 principals cannot log out or change identity (HTTP 409). Invalid credentials,
 duplicate normalized registration names, and unknown login names share the
