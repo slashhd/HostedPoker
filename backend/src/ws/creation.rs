@@ -7,8 +7,8 @@ use super::{
 };
 use crate::{
     auth::{AuthError, Passwords},
-    chip_service::with_custom_solver,
-    engine::money::ChipAmount,
+    chip_service::prepare_custom_solver,
+    engine::{chips::CustomSolverLease, money::ChipAmount},
 };
 use std::{
     collections::BTreeMap,
@@ -27,6 +27,16 @@ impl RoomRegistry {
         context: AdmissionContext,
         request: CreateRoom,
     ) -> Result<Admission, AdmissionError> {
+        self.create_prepared(context, request)
+            .await
+            .map(|(admission, _solver)| admission)
+    }
+
+    pub(super) async fn create_prepared(
+        &self,
+        context: AdmissionContext,
+        request: CreateRoom,
+    ) -> Result<(Admission, Option<CustomSolverLease>), AdmissionError> {
         let _job = self
             .jobs
             .try_acquire()
@@ -45,9 +55,10 @@ impl RoomRegistry {
             None => None,
             Some(password) => Some(Arc::new(Passwords::hash(password).await?)),
         };
-        if let Some(denominations) = &request.settings.custom {
-            with_custom_solver(denominations.clone(), |_| Ok(())).await?;
-        }
+        let solver = match &request.settings.custom {
+            Some(denominations) => Some(prepare_custom_solver(denominations.clone()).await?),
+            None => None,
+        };
         let (identity, code) = self.fresh_identity()?;
         let seat_lease = self
             .auth
@@ -111,9 +122,12 @@ impl RoomRegistry {
         state.codes.insert(code, identity.room_id);
         state.rooms.insert(identity.room_id, Arc::clone(&room));
         drop(state);
-        Ok(Admission {
-            handle: RoomHandle { room, session },
-            granted: true,
-        })
+        Ok((
+            Admission {
+                handle: RoomHandle { room, session },
+                granted: true,
+            },
+            solver,
+        ))
     }
 }

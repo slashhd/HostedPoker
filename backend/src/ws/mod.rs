@@ -24,6 +24,7 @@ pub mod nlhe_transport;
 pub mod outbound;
 mod ownership;
 pub mod registry;
+pub mod runtime;
 pub mod settings;
 pub mod settlement_port;
 mod socket_budget;
