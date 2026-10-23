@@ -35,6 +35,41 @@ impl<Engine: RoomGame> fmt::Debug for ActorHandle<Engine> {
 }
 
 impl<Engine: RoomGame> ActorHandle<Engine> {
+    /// Pauses between hands, or requests pause after the current hand commits.
+    /// # Errors
+    /// Rejects foreign rooms, invalid/non-admin authority or an unavailable inbox.
+    /// # Cancel Safety
+    /// Once enqueued, cancelling the reply does not undo the control operation.
+    pub async fn pause(&self, member: &RoomHandle) -> Result<Revision, ActorError> {
+        self.administer(member, super::admin::AdminCommand::Pause)
+            .await
+    }
+
+    /// Removes a pause only between hands, never acknowledging pending storage.
+    /// # Errors
+    /// Rejects foreign/unauthorized requests, active hands, pending outcomes or inbox failure.
+    /// # Cancel Safety
+    /// Once enqueued, cancelling the reply does not undo the control operation.
+    pub async fn resume(&self, member: &RoomHandle) -> Result<Revision, ActorError> {
+        self.administer(member, super::admin::AdminCommand::Resume)
+            .await
+    }
+
+    async fn administer(
+        &self,
+        member: &RoomHandle,
+        command: super::admin::AdminCommand,
+    ) -> Result<Revision, ActorError> {
+        self.check_room(member)?;
+        let (reply, receiver) = oneshot::channel();
+        self.send(Message::Admin {
+            session: member.session.clone(),
+            command,
+            reply,
+        })?;
+        receiver.await.map_err(|_| ActorError::Closed)?
+    }
+
     /// Requests a first or subsequent hand using current engine-owned balances.
     /// # Errors
     /// Rejects non-admin, invalid session, active hand or exhausted mailbox.
@@ -86,6 +121,7 @@ impl<Engine: RoomGame> ActorHandle<Engine> {
             revision: snapshot.revision,
             turn: snapshot.turn,
             settling: snapshot.settling,
+            phase: snapshot.phase,
             view: Adapter::encode_view(snapshot.view),
         })
     }

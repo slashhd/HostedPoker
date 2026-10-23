@@ -19,6 +19,7 @@ pub(super) const fn actor_error(error: &ActorError) -> ProtocolError {
         ActorError::Forbidden => ProtocolError::Forbidden {},
         ActorError::Stale => ProtocolError::StaleRevision {},
         ActorError::Settling => ProtocolError::SettlementPending {},
+        ActorError::Paused => ProtocolError::IllegalAction {},
         ActorError::Invariant => ProtocolError::Internal {},
         ActorError::Engine(error) => crate::protocol::nlhe::engine_error(error),
     }

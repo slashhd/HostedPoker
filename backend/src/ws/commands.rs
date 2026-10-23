@@ -62,6 +62,9 @@ pub enum ActorError {
     /// Pending outcome cannot be bypassed.
     #[error("settlement pending")]
     Settling,
+    /// Effective administration pause prevents a new hand.
+    #[error("room paused")]
+    Paused,
     /// Entropy, clock, revision or trusted integration invariant failed.
     #[error("room invariant failed")]
     Invariant,
@@ -81,6 +84,8 @@ pub struct Snapshot<View> {
     pub turn: Option<Turn>,
     /// Whether the engine has an unacknowledged outcome.
     pub settling: bool,
+    /// Actor-authoritative phase including administration overlays.
+    pub phase: crate::protocol::dto::views::Phase,
     /// Only this recipient's projected view.
     pub view: View,
 }
@@ -88,6 +93,11 @@ pub struct Snapshot<View> {
 pub(super) enum Message<Engine: RoomGame> {
     PublicSummary(super::lobby::SummaryRequest),
     Start(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
+    Admin {
+        session: SessionLease,
+        command: super::admin::AdminCommand,
+        reply: oneshot::Sender<Result<Revision, ActorError>>,
+    },
     Action {
         session: SessionLease,
         context: ActionContext,

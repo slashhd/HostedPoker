@@ -31,7 +31,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         match message {
             Message::PublicSummary(request) => {
                 let result = if request.session.is_valid() {
-                    Ok((self.members.len(), self.engine.public_phase()))
+                    Ok((self.members.len(), self.public_phase()))
                 } else {
                     Err(crate::auth::AuthError::Session.into())
                 };
@@ -39,6 +39,13 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             }
             Message::Start(session, reply) => {
                 drop(reply.send(self.start(&session)));
+            }
+            Message::Admin {
+                session,
+                command,
+                reply,
+            } => {
+                drop(reply.send(self.administer(&session, command)));
             }
             Message::Action {
                 session,
@@ -75,13 +82,8 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn start(&mut self, session: &SessionLease) -> Result<Revision, ActorError> {
-        let player = self.authorize(session)?;
-        if !self.members.get(&player).is_some_and(|member| member.admin) {
-            return Err(ActorError::Forbidden);
-        }
-        if self.engine.pending_outcome().is_some() {
-            return Err(ActorError::Settling);
-        }
+        self.authorize_admin(session)?;
+        self.check_start_control()?;
         let transition = self.prepare_transition()?;
         let hand = HandId::from_uuid(fresh_uuid()?);
         let start = self.engine.prepare_start(hand)?;
@@ -144,6 +146,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 }
                 let transition = self.prepare_transition()?;
                 self.engine.commit_outcome(received)?;
+                self.committed_control();
                 self.finish_transition(transition, ChangeKind::HandCompleted)?;
             }
         }
@@ -160,6 +163,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             revision: self.revision,
             turn: self.turn,
             settling: self.engine.pending_outcome().is_some(),
+            phase: self.public_phase(),
             view: self.engine.project_for(player)?,
         })
     }

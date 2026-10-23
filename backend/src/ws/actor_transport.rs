@@ -73,14 +73,17 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 }
             })
             .collect();
-        self.projector.ok_or(ActorError::Invariant)?(
+        let phase = snapshot.phase.clone();
+        let mut wire = self.projector.ok_or(ActorError::Invariant)?(
             snapshot,
             &RoomFacts {
                 settings: self.room.settings.clone(),
                 admin,
                 seats,
             },
-        )
+        )?;
+        wire.phase = phase;
+        Ok(wire)
     }
 
     pub(super) fn publish_transport(&mut self, kind: ChangeKind) {

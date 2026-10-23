@@ -6,6 +6,7 @@ mod actor_state;
 #[cfg(test)]
 mod actor_tests;
 mod actor_transport;
+mod admin;
 pub mod admission;
 pub mod clock;
 mod codec;
