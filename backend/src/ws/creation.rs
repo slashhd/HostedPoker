@@ -2,7 +2,7 @@ use super::{
     Admission, RoomHandle, SeatView,
     admission::{AdmissionContext, AdmissionError, CreateRoom},
     handle::{Member, Members, Room},
-    ownership::RoomOwner,
+    ownership::{OwnerState, RoomOwner},
     registry::RoomRegistry,
 };
 use crate::{
@@ -98,10 +98,12 @@ impl RoomRegistry {
         let room = Arc::new(Room {
             identity,
             code: code.clone(),
-            settings: request.settings,
             password,
             database: self.database.clone(),
-            owner: Mutex::new(RoomOwner::Lobby(members)),
+            owner: Mutex::new(RoomOwner {
+                settings: request.settings,
+                state: OwnerState::Lobby(members),
+            }),
             lobby: Arc::downgrade(&self.lobby),
         });
         let mut state = self.state.lock().map_err(|_| AdmissionError::Unavailable)?;

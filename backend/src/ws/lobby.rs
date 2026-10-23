@@ -1,8 +1,12 @@
 //! Read-only public projections. Registry lock is released before room locks;
 //! every owner guard is released before awaiting a bounded actor reply.
 
+#[cfg(test)]
+mod tests;
+
 use super::{
-    admission::AdmissionError, handle::Room, ownership::RoomOwner, registry::RoomRegistry,
+    admission::AdmissionError, handle::Room, ownership::OwnerState, registry::RoomRegistry,
+    settings::RoomSettings,
 };
 use crate::{
     auth::{AuthError, SessionLease},
@@ -17,7 +21,13 @@ use tokio::sync::oneshot;
 
 pub(super) struct SummaryRequest {
     pub session: SessionLease,
-    pub reply: oneshot::Sender<Result<(usize, Phase), AdmissionError>>,
+    pub reply: oneshot::Sender<Result<PublicRoomObservation, AdmissionError>>,
+}
+
+pub(super) struct PublicRoomObservation {
+    pub occupied: usize,
+    pub phase: Phase,
+    pub settings: RoomSettings,
 }
 
 impl RoomRegistry {
@@ -68,12 +78,26 @@ impl RoomRegistry {
 async fn summary(room: Arc<Room>, session: &SessionLease) -> Result<RoomSummary, AdmissionError> {
     let receiver = {
         let owner = room.owner.lock().map_err(|_| AdmissionError::Unavailable)?;
-        match &*owner {
-            RoomOwner::Lobby(members) => {
-                return encode(&room, members.seats.len(), Phase::Waiting {});
+        match &owner.state {
+            OwnerState::Lobby(members) => {
+                let observation = PublicRoomObservation {
+                    occupied: members.seats.len(),
+                    phase: Phase::Waiting {},
+                    settings: owner.settings.clone(),
+                };
+                drop(owner);
+                return encode(&room, observation);
             }
-            RoomOwner::Stopped => return encode(&room, 0, Phase::Closed {}),
-            RoomOwner::Running { port, .. } => {
+            OwnerState::Stopped => {
+                let observation = PublicRoomObservation {
+                    occupied: 0,
+                    phase: Phase::Closed {},
+                    settings: owner.settings.clone(),
+                };
+                drop(owner);
+                return encode(&room, observation);
+            }
+            OwnerState::Running { port, .. } => {
                 let (reply, receiver) = oneshot::channel();
                 port.summary(SummaryRequest {
                     session: session.clone(),
@@ -83,23 +107,23 @@ async fn summary(room: Arc<Room>, session: &SessionLease) -> Result<RoomSummary,
             }
         }
     };
-    let (occupied, phase) = receiver.await.map_err(|_| AdmissionError::Unavailable)??;
-    encode(&room, occupied, phase)
+    let observation = receiver.await.map_err(|_| AdmissionError::Unavailable)??;
+    encode(&room, observation)
 }
 
-fn encode(room: &Room, occupied: usize, phase: Phase) -> Result<RoomSummary, AdmissionError> {
+fn encode(room: &Room, observation: PublicRoomObservation) -> Result<RoomSummary, AdmissionError> {
     Ok(RoomSummary {
         room_id: room.identity.room_id.into(),
         incarnation_id: room.identity.incarnation_id.into(),
         code: room.code.clone(),
-        name: room.settings.name().to_owned(),
+        name: observation.settings.name().to_owned(),
         occupied_seats: OccupiedSeats::try_from(
-            u32::try_from(occupied).map_err(|_| AdmissionError::Unavailable)?,
+            u32::try_from(observation.occupied).map_err(|_| AdmissionError::Unavailable)?,
         )
         .map_err(|_| AdmissionError::Unavailable)?,
-        settings: super::nlhe_transport::settings(&room.settings)
+        settings: super::nlhe_transport::settings(&observation.settings)
             .map_err(|_| AdmissionError::Unavailable)?,
         locked: room.password.is_some(),
-        phase,
+        phase: observation.phase,
     })
 }

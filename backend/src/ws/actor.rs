@@ -7,7 +7,7 @@ use super::{
     game::{RoomGame, SeatGrant},
     handle::Room,
     mailbox::ActorHandle,
-    ownership::RoomOwner,
+    ownership::OwnerState,
     settings::RoomSettings,
     settlement_port::SettlementRequest,
 };
@@ -34,6 +34,7 @@ pub(super) struct ActorMember {
 pub struct RoomActor<Engine: RoomGame> {
     pub(super) room: Arc<Room>,
     pub(super) engine: Engine,
+    pub(super) settings: RoomSettings,
     pub(super) members: BTreeMap<PlayerId, ActorMember>,
     pub(super) circulating: ChipAmount,
     pub(super) revision: Revision,
@@ -71,7 +72,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
         clock: Arc<dyn MonotonicClock>,
     ) -> Result<(Self, ActorHandle<Engine>, mpsc::Receiver<SettlementRequest>), ActorError> {
         let mut boundary = owner.room.owner.lock().map_err(|_| ActorError::Invariant)?;
-        let RoomOwner::Lobby(members) = &*boundary else {
+        let OwnerState::Lobby(members) = &boundary.state else {
             return Err(ActorError::Closed);
         };
         if !owner.session.is_valid()
@@ -95,7 +96,8 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 inventory: member.seat.inventory.clone(),
             })
             .collect();
-        let engine = factory(&owner.room.settings, &grants)?;
+        let settings = boundary.settings.clone();
+        let engine = factory(&settings, &grants)?;
         let mut seats = BTreeMap::new();
         for member in members.seats.values() {
             let balance = engine.balance(member.seat.player_id)?;
@@ -112,8 +114,8 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
         };
         let (settlements, receiver) = mpsc::channel(1);
         let previous = std::mem::replace(
-            &mut *boundary,
-            RoomOwner::Running {
+            &mut boundary.state,
+            OwnerState::Running {
                 port: Arc::new(handle.clone()),
                 transport: None,
                 seats,
@@ -121,13 +123,14 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
             },
         );
         drop(boundary);
-        let RoomOwner::Lobby(members) = previous else {
+        let OwnerState::Lobby(members) = previous else {
             return Err(ActorError::Invariant);
         };
         Ok((
             Self {
                 room: Arc::clone(&owner.room),
                 engine,
+                settings,
                 members: members
                     .seats
                     .into_iter()
@@ -196,7 +199,7 @@ impl<Engine: RoomGame> Drop for RoomActor<Engine> {
             Ok(owner) => owner,
             Err(poisoned) => poisoned.into_inner(),
         };
-        *owner = RoomOwner::Stopped;
+        owner.state = OwnerState::Stopped;
         drop(owner);
         self.room.notify_lobby();
     }

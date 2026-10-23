@@ -99,11 +99,11 @@ pub(super) fn dispatch(
             .owner
             .lock()
             .map_err(|_| ProtocolError::Internal {})?;
-        match &*owner {
-            super::ownership::RoomOwner::Running { transport, .. } => {
+        match &owner.state {
+            super::ownership::OwnerState::Running { transport, .. } => {
                 transport.clone().ok_or(ProtocolError::RoomUnavailable {})?
             }
-            super::ownership::RoomOwner::Lobby(_) | super::ownership::RoomOwner::Stopped => {
+            super::ownership::OwnerState::Lobby(_) | super::ownership::OwnerState::Stopped => {
                 return Err(ProtocolError::RoomUnavailable {});
             }
         }

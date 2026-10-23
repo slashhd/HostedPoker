@@ -4,7 +4,7 @@ use super::{
     admission::AdmissionError,
     commands::ActorError,
     game::{RoomGame, SeatGrant},
-    ownership::{AdmissionRequest, RoomOwner},
+    ownership::{AdmissionRequest, OwnerState},
 };
 use crate::{auth::AuthError, engine::participants::Participant};
 
@@ -20,18 +20,17 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         if self.members.contains_key(&player) {
             return Ok(false);
         }
-        let index = (0..self.room.settings.seats().value())
+        let index = (0..self.settings.seats().value())
             .find(|index| self.members.values().all(|member| member.index != *index))
             .ok_or(AdmissionError::Full)?;
         let amount = request
             .amount
-            .unwrap_or_else(|| self.room.settings.bounds().starting);
-        self.room
-            .settings
+            .unwrap_or_else(|| self.settings.bounds().starting);
+        self.settings
             .chips
             .validate_admission(amount, self.circulating)?;
-        let inventory = if self.room.settings.visuals() {
-            Some(self.room.settings.chips.admit(amount, self.circulating)?)
+        let inventory = if self.settings.visuals() {
+            Some(self.settings.chips.admit(amount, self.circulating)?)
         } else {
             None
         };
@@ -81,19 +80,20 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             })
             .collect::<Result<_, ActorError>>()?;
         let mut owner = self.room.owner.lock().map_err(|_| ActorError::Invariant)?;
-        match &mut *owner {
-            RoomOwner::Running {
+        match &mut owner.state {
+            OwnerState::Running {
                 seats: published,
                 circulating,
                 ..
             } => {
                 *published = seats;
                 *circulating = self.circulating;
+                owner.settings = self.settings.clone();
                 drop(owner);
                 self.room.notify_lobby();
                 Ok(())
             }
-            RoomOwner::Lobby(_) | RoomOwner::Stopped => Err(ActorError::Closed),
+            OwnerState::Lobby(_) | OwnerState::Stopped => Err(ActorError::Closed),
         }
     }
 }

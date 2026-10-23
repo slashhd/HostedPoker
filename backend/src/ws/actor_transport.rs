@@ -3,7 +3,7 @@ use super::{
     commands::ActorError,
     game::RoomGame,
     mailbox::ActorHandle,
-    ownership::RoomOwner,
+    ownership::OwnerState,
     transport::{Operation, Port, RoomFacts, TransportAdapter, WireRequest},
 };
 use crate::{
@@ -28,7 +28,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
             return Err(ActorError::Invariant);
         }
         let mut owner = self.room.owner.lock().map_err(|_| ActorError::Invariant)?;
-        let RoomOwner::Running { transport, .. } = &mut *owner else {
+        let OwnerState::Running { transport, .. } = &mut owner.state else {
             return Err(ActorError::Closed);
         };
         *transport = Some(Arc::new(Port::<Engine, Adapter> {
@@ -77,7 +77,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         let mut wire = self.projector.ok_or(ActorError::Invariant)?(
             snapshot,
             &RoomFacts {
-                settings: self.room.settings.clone(),
+                settings: self.settings.clone(),
                 admin,
                 seats,
             },

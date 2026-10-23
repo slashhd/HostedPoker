@@ -2,6 +2,7 @@ use super::{
     SeatView,
     admission::AdmissionError,
     handle::{Member, Members, Room},
+    settings::RoomSettings,
 };
 use crate::{
     auth::{AuthError, SeatLease, SessionLease},
@@ -23,7 +24,13 @@ pub(super) struct AdmissionRequest {
 }
 
 #[derive(Debug)]
-pub(super) enum RoomOwner {
+pub(super) struct RoomOwner {
+    pub settings: RoomSettings,
+    pub state: OwnerState,
+}
+
+#[derive(Debug)]
+pub(super) enum OwnerState {
     Lobby(Members),
     Running {
         port: Arc<dyn AdmissionPort>,
@@ -36,21 +43,23 @@ pub(super) enum RoomOwner {
 
 impl RoomOwner {
     pub fn seat(&self, player: PlayerId) -> Result<SeatView, AdmissionError> {
-        match self {
-            Self::Lobby(members) => members.seats.get(&player).map(|member| member.seat.clone()),
-            Self::Running { seats, .. } => seats.get(&player).cloned(),
-            Self::Stopped => None,
+        match &self.state {
+            OwnerState::Lobby(members) => {
+                members.seats.get(&player).map(|member| member.seat.clone())
+            }
+            OwnerState::Running { seats, .. } => seats.get(&player).cloned(),
+            OwnerState::Stopped => None,
         }
         .ok_or(AdmissionError::Room)
     }
 
     pub fn occupancy(&self) -> Result<(usize, ChipAmount), AdmissionError> {
-        match self {
-            Self::Lobby(members) => Ok((members.seats.len(), members.circulating)),
-            Self::Running {
+        match &self.state {
+            OwnerState::Lobby(members) => Ok((members.seats.len(), members.circulating)),
+            OwnerState::Running {
                 seats, circulating, ..
             } => Ok((seats.len(), *circulating)),
-            Self::Stopped => Err(AdmissionError::Room),
+            OwnerState::Stopped => Err(AdmissionError::Room),
         }
     }
 }
@@ -59,28 +68,29 @@ impl Room {
     pub(super) async fn admit(&self, request: AdmissionRequest) -> Result<bool, AdmissionError> {
         let receiver = {
             let mut owner = self.owner.lock().map_err(|_| AdmissionError::Unavailable)?;
-            match &mut *owner {
-                RoomOwner::Lobby(members) => {
-                    let result = self.admit_lobby(members, request);
+            let RoomOwner { settings, state } = &mut *owner;
+            match state {
+                OwnerState::Lobby(members) => {
+                    let result = Self::admit_lobby(settings, members, request);
                     drop(owner);
                     if matches!(result, Ok(true)) {
                         self.notify_lobby();
                     }
                     return result;
                 }
-                RoomOwner::Running { port, .. } => {
+                OwnerState::Running { port, .. } => {
                     let (reply, receiver) = oneshot::channel();
                     port.submit(AdmissionRequest { reply, ..request })?;
                     receiver
                 }
-                RoomOwner::Stopped => return Err(AdmissionError::Room),
+                OwnerState::Stopped => return Err(AdmissionError::Room),
             }
         };
         receiver.await.map_err(|_| AdmissionError::Unavailable)?
     }
 
     fn admit_lobby(
-        &self,
+        settings: &RoomSettings,
         members: &mut Members,
         request: AdmissionRequest,
     ) -> Result<bool, AdmissionError> {
@@ -91,7 +101,7 @@ impl Room {
         if members.seats.contains_key(&player) {
             return Ok(false);
         }
-        let index = (0..self.settings.seats().value())
+        let index = (0..settings.seats().value())
             .find(|index| {
                 members
                     .seats
@@ -99,14 +109,12 @@ impl Room {
                     .all(|member| member.seat.index != *index)
             })
             .ok_or(AdmissionError::Full)?;
-        let amount = request
-            .amount
-            .unwrap_or_else(|| self.settings.bounds().starting);
-        self.settings
+        let amount = request.amount.unwrap_or_else(|| settings.bounds().starting);
+        settings
             .chips
             .validate_admission(amount, members.circulating)?;
-        let inventory = if self.settings.visuals() {
-            Some(self.settings.chips.admit(amount, members.circulating)?)
+        let inventory = if settings.visuals() {
+            Some(settings.chips.admit(amount, members.circulating)?)
         } else {
             None
         };

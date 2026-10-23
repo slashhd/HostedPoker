@@ -31,7 +31,11 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         match message {
             Message::PublicSummary(request) => {
                 let result = if request.session.is_valid() {
-                    Ok((self.members.len(), self.public_phase()))
+                    Ok(super::lobby::PublicRoomObservation {
+                        occupied: self.members.len(),
+                        phase: self.public_phase(),
+                        settings: self.settings.clone(),
+                    })
                 } else {
                     Err(crate::auth::AuthError::Session.into())
                 };
@@ -179,7 +183,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 .checked_add(1)
                 .ok_or(ActorError::Invariant)?,
             id: TurnId::from_uuid(fresh_uuid()?),
-            deadline: deadline(self.clock.now(), self.room.settings.timer_seconds())
+            deadline: deadline(self.clock.now(), self.settings.timer_seconds())
                 .ok_or(ActorError::Invariant)?,
         })
     }

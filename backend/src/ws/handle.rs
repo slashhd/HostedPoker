@@ -54,7 +54,6 @@ pub(super) struct Members {
 pub(super) struct Room {
     pub identity: RoomIdentity,
     pub code: String,
-    pub settings: RoomSettings,
     pub password: Option<Arc<crate::auth::PasswordHash>>,
     pub database: Database,
     pub owner: Mutex<RoomOwner>,
@@ -100,12 +99,18 @@ impl RoomHandle {
         Ok(&self.room.code)
     }
 
-    /// Reads immutable configuration under live session authority.
+    /// Reads an owned configuration snapshot under live session authority.
     /// # Errors
-    /// Refuses expired or revoked sessions.
-    pub fn settings(&self) -> Result<&RoomSettings, AdmissionError> {
+    /// Refuses expired or revoked sessions and poisoned state.
+    pub fn settings(&self) -> Result<RoomSettings, AdmissionError> {
         self.authorize()?;
-        Ok(&self.room.settings)
+        Ok(self
+            .room
+            .owner
+            .lock()
+            .map_err(|_| AdmissionError::Unavailable)?
+            .settings
+            .clone())
     }
 
     /// The same startup database service is retained by every room.

@@ -1,6 +1,6 @@
 use super::{RoomRegistry, RuntimeError};
 use crate::ws::{
-    RoomHandle, commands::ActorError, ownership::RoomOwner, settlement_port::SettlementRequest,
+    RoomHandle, commands::ActorError, ownership::OwnerState, settlement_port::SettlementRequest,
 };
 use tokio::{
     sync::{OwnedSemaphorePermit, mpsc},
@@ -28,7 +28,7 @@ impl Drop for Retirement {
             Ok(owner) => owner,
             Err(poisoned) => poisoned.into_inner(),
         };
-        *owner = RoomOwner::Stopped;
+        owner.state = OwnerState::Stopped;
         drop(owner);
         let mut state = match self.registry.state.lock() {
             Ok(state) => state,
