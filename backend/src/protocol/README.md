@@ -134,8 +134,38 @@ server-wide seat checks as code admission. Rejoining never resets a stack.
 Custom templates retain exact counts even with visuals disabled; numeric mode
 requires disabled visuals. Existing checked room settings validate all bounds.
 Only the discovery router installs the shared `/rooms` method fallback, avoiding
-conflicting Axum method fallbacks when merged. Live lobby subscriptions are not
-implemented by these routes; task 19 remains incomplete.
+conflicting Axum method fallbacks when merged. Compose the existing WS router
+with the same registry for live discovery; the HTTP routes themselves do not
+install subscriptions.
+
+After CSRF hello, `subscribe_lobby` delivers a fresh complete multipart
+`lobby_snapshot`, followed by its accepted command result at that capture's
+revision. Repeated subscriptions keep their individual acknowledgements. Public
+creation, admission, actor-phase and retirement changes trigger complete
+`lobby_updated` sets; unchanged public content is not republished. These are
+serialized actor observations, not a simultaneous transaction across rooms.
+Push only checks the retained session lease: it never authenticates the observer
+or renews idle expiry. Revoked/expired deliveries close independently.
+
+One lazy producer per registry coalesces change notifications. Subscriber slots
+are weak and bounded at 512, with at most 16 pending plus in-flight subscription
+commands per delivery. Captures make at most four attempts, separated by
+100/200/300 ms, each retaining the existing five-second actor-read deadline.
+Capture failure rejects pending commands with `ROOM_UNAVAILABLE`; when there
+are no pending commands it sends a typed error instead. A failed initial
+subscription is not established. An already initialized subscription survives
+transient capture failure, including a rejected resubscription, and receives the
+next changed public snapshot without reconnecting. Recovery requires a later
+notification, not an unbounded retry loop. This is live best-effort delivery,
+not durable acknowledgement or retained event replay.
+
+All lobby part sets use atomic bounded queue insertion behind existing critical
+FIFO entries. Queue overflow closes only the slow delivery. The producer owns
+no registry/room/subscriber cycle and is aborted when the registry broker drops.
+`lobby_live` exercises real HTTP+WS recovery, multipart pressure, idle authority
+and actor phases. Run `cargo run --locked --manifest-path backend/Cargo.toml
+--example room_http_consumer` for a standalone merged HTTP+WS consumer with
+owned runtime shutdown. Parent task 19 still requires its final independent gate.
 
 Successful identity mutations return a `session` response with rotated cookie and CSRF,
 including logout, which returns a fresh bootstrap session. Seated source

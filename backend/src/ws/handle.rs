@@ -58,6 +58,15 @@ pub(super) struct Room {
     pub password: Option<Arc<crate::auth::PasswordHash>>,
     pub database: Database,
     pub owner: Mutex<RoomOwner>,
+    pub lobby: std::sync::Weak<super::lobby_live::Broker>,
+}
+
+impl Room {
+    pub(super) fn notify_lobby(&self) {
+        if let Some(lobby) = self.lobby.upgrade() {
+            lobby.notify();
+        }
+    }
 }
 
 /// Session-bound read handle; membership and its lease stay with the room owner.

@@ -42,6 +42,8 @@ impl Drop for Retirement {
             state.rooms.remove(&self.room.identity.room_id);
             state.codes.remove(&self.room.code);
         }
+        drop(state);
+        self.room.notify_lobby();
     }
 }
 

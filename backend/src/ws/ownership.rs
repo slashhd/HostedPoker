@@ -60,7 +60,14 @@ impl Room {
         let receiver = {
             let mut owner = self.owner.lock().map_err(|_| AdmissionError::Unavailable)?;
             match &mut *owner {
-                RoomOwner::Lobby(members) => return self.admit_lobby(members, request),
+                RoomOwner::Lobby(members) => {
+                    let result = self.admit_lobby(members, request);
+                    drop(owner);
+                    if matches!(result, Ok(true)) {
+                        self.notify_lobby();
+                    }
+                    return result;
+                }
                 RoomOwner::Running { port, .. } => {
                     let (reply, receiver) = oneshot::channel();
                     port.submit(AdmissionRequest { reply, ..request })?;

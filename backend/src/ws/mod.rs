@@ -18,6 +18,7 @@ mod handle;
 pub mod handler;
 mod limits;
 mod lobby;
+mod lobby_live;
 pub mod lobby_parts;
 pub mod mailbox;
 pub mod nlhe;

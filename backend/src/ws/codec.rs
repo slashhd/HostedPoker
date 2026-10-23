@@ -75,8 +75,11 @@ pub(super) fn dispatch(
             )
         }
         ClientMessage::Hello { .. } => return Err(ProtocolError::InvalidMessage {}),
-        ClientMessage::SubscribeLobby { .. }
-        | ClientMessage::SetSitOut { .. }
+        ClientMessage::SubscribeLobby { command_id, .. } => {
+            registry.subscribe_lobby(command_id, delivery);
+            return Ok(());
+        }
+        ClientMessage::SetSitOut { .. }
         | ClientMessage::LeaveRoom { .. }
         | ClientMessage::Rebuy { .. }
         | ClientMessage::Pause { .. }

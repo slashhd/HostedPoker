@@ -91,6 +91,18 @@ async fn malformed_identity_foreign_room_and_future_controls_are_typed_rejection
         .await?;
     assert!(matches!(
         support::receive(&mut socket).await?,
+        ServerMessage::LobbySnapshot { part, .. } if part.rooms.len() == 1 && u32::from(part.part_count) == 1
+    ));
+    assert!(matches!(
+        support::receive(&mut socket).await?,
+        ServerMessage::CommandResult {
+            status: openholdem_backend::protocol::events::CommandStatus::Accepted {},
+            ..
+        }
+    ));
+    socket.send(Message::Text(json!({"type":"pause","protocolVersion":1,"commandId":support::COMMAND,"roomId":room.room_id.to_string(),"incarnationId":room.incarnation_id.to_string()}).to_string().into())).await?;
+    assert!(matches!(
+        support::receive(&mut socket).await?,
         ServerMessage::Error {
             error: ProtocolError::IllegalAction {},
             ..

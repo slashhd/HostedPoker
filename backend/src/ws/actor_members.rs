@@ -89,6 +89,8 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             } => {
                 *published = seats;
                 *circulating = self.circulating;
+                drop(owner);
+                self.room.notify_lobby();
                 Ok(())
             }
             RoomOwner::Lobby(_) | RoomOwner::Stopped => Err(ActorError::Closed),

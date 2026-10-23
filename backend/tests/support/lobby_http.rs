@@ -3,7 +3,10 @@ use openholdem_backend::{
     api::{ApiState, router},
     auth::{RequestPolicy, SessionToken, TransportSecurity},
     protocol::dto::{rest::RestResponse, views::LobbySnapshot},
-    ws::runtime::{RoomRuntime, RoomService},
+    ws::{
+        runtime::{RoomRuntime, RoomService},
+        settlement_port::SettlementRequest,
+    },
 };
 use std::{net::SocketAddr, time::Duration};
 use tokio::{
@@ -18,7 +21,7 @@ pub struct Http {
     pub fixture: Fixture,
     pub rooms: RoomService,
     owner: RoomRuntime,
-    address: SocketAddr,
+    pub address: SocketAddr,
     server: JoinHandle<std::io::Result<()>>,
 }
 
@@ -50,10 +53,18 @@ impl Http {
             fixture.registry.clone(),
             RequestPolicy::new("https://poker.example", TransportSecurity::Https)?,
         );
-        let app = router(state.clone()).merge(openholdem_backend::api::room_mutations::router(
-            state,
-            rooms.clone(),
-        ));
+        let app = router(state.clone())
+            .merge(openholdem_backend::api::room_mutations::router(
+                state,
+                rooms.clone(),
+            ))
+            .merge(openholdem_backend::ws::handler::router(
+                openholdem_backend::ws::handler::WsState::new(
+                    fixture.service.clone(),
+                    fixture.registry.clone(),
+                    RequestPolicy::new("https://poker.example", TransportSecurity::Https)?,
+                ),
+            ));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
         let server = tokio::spawn(async move {
@@ -121,8 +132,12 @@ impl Http {
                 .await
                 .is_err_and(|error| error.is_cancelled())
         );
-        assert!(self.owner.shutdown().await?.is_empty());
+        assert!(self.retire_rooms().await?.is_empty());
         self.fixture.close().await
+    }
+
+    pub async fn retire_rooms(&mut self) -> Result<Vec<SettlementRequest>> {
+        Ok(self.owner.shutdown().await?)
     }
 }
 

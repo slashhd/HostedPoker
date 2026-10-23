@@ -195,6 +195,8 @@ impl<Engine: RoomGame> Drop for RoomActor<Engine> {
             Err(poisoned) => poisoned.into_inner(),
         };
         *owner = RoomOwner::Stopped;
+        drop(owner);
+        self.room.notify_lobby();
     }
 }
 

@@ -102,6 +102,7 @@ impl RoomRegistry {
             password,
             database: self.database.clone(),
             owner: Mutex::new(RoomOwner::Lobby(members)),
+            lobby: Arc::downgrade(&self.lobby),
         });
         let mut state = self.state.lock().map_err(|_| AdmissionError::Unavailable)?;
         if state.rooms.len() >= 128 {
@@ -122,6 +123,7 @@ impl RoomRegistry {
         state.codes.insert(code, identity.room_id);
         state.rooms.insert(identity.room_id, Arc::clone(&room));
         drop(state);
+        self.lobby.notify();
         Ok((
             Admission {
                 handle: RoomHandle { room, session },

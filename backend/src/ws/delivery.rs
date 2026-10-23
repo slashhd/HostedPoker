@@ -84,6 +84,21 @@ impl Delivery {
         message
     }
 
+    pub fn push_lobby(&self, batch: &super::lobby_parts::LobbyBatch) {
+        if !self.is_open() {
+            self.close();
+            return;
+        }
+        let Ok(mut pending) = self.pending.lock() else {
+            self.close();
+            return;
+        };
+        if pending.queue.try_push_lobby(batch).is_err() {
+            self.close();
+        }
+        self.ready.notify_one();
+    }
+
     pub fn close(&self) {
         self.open.store(false, Ordering::Release);
         self.ready.notify_one();

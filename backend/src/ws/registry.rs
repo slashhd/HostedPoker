@@ -48,6 +48,7 @@ pub struct RoomRegistry {
     pub(crate) auth: AuthService,
     pub(super) state: Arc<Mutex<State>>,
     pub(super) jobs: Arc<Semaphore>,
+    pub(super) lobby: Arc<super::lobby_live::Broker>,
 }
 
 impl RoomRegistry {
@@ -79,6 +80,7 @@ impl RoomRegistry {
             auth,
             state: Arc::new(Mutex::new(State::default())),
             jobs: Arc::new(Semaphore::new(128)),
+            lobby: Arc::new(super::lobby_live::Broker::default()),
         }
     }
 
