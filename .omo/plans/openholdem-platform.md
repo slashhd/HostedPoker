@@ -431,6 +431,7 @@ Execution setup receipt (not an implementation task):
   - Recommended task executor category: unspecified-high; coordinated REST and lobby stream surface.
 
 - [ ] 20. Implement safe admin start, pause, resume, settings and ownership transfer
+  - [x] Task20a pause/resume checkpoint independently approved by Oracle: parent read12Rust paths,383backend/239frontend tests,all-targetClippy,fmt,lockedbuild and actual authenticated WS/public-handle consumer pass; reviewer independently ran9admin cases,two exact stale-context/receipt cases and consumer,APPROVE/High. Rust LSP timed out. See task20a-parent-gate.md and task20a-review.md. Parent20remains open for settings,transfer,terminal close,wire acceptance and identical-outcome failure retry. Explicit user resume2026-10-23 supersedes historical Task19 pause receipts.
   - What to do / Must NOT do: Add backend/src/ws/admin.rs and backend/tests/room_admin.rs; integrate only through actor commands. Apply C-4 creation-only settings restriction, two-ready-player start, queued pause/close after committed settlement, stable ownership transfer and persistence retry on resume. No unauthorized/mid-hand settings, forced chip confiscation or closure that drops an outcome.
   - Closes: GAP-3,GAP-5,GAP-6.
   - Parallelization: Wave4; depends17,19; blocks21,24,28; parallel23 once ready.
