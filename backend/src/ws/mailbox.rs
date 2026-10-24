@@ -35,6 +35,24 @@ impl<Engine: RoomGame> fmt::Debug for ActorHandle<Engine> {
 }
 
 impl<Engine: RoomGame> ActorHandle<Engine> {
+    /// Releases only the authenticated caller's seat between committed hands.
+    /// # Errors
+    /// Rejects foreign, expired or absent membership, live/pending hands and the final seat.
+    /// # Cancel Safety
+    /// Once enqueued, cancelling the reply does not undo departure.
+    pub async fn depart_between_hands(
+        &self,
+        member: &RoomHandle,
+    ) -> Result<super::commands::DepartureReceipt, ActorError> {
+        self.check_room(member)?;
+        let (reply, receiver) = oneshot::channel();
+        self.send(Message::Depart {
+            session: member.session.clone(),
+            reply,
+        })?;
+        receiver.await.map_err(|_| ActorError::Closed)?
+    }
+
     /// Pauses between hands, or requests pause after the current hand commits.
     /// # Errors
     /// Rejects foreign rooms, invalid/non-admin authority or an unavailable inbox.

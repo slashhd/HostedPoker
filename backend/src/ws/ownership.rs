@@ -119,6 +119,10 @@ impl Room {
             None
         };
         let circulating = members.circulating.checked_add(amount)?;
+        let next_presence_order = members
+            .next_presence_order
+            .checked_add(1)
+            .ok_or(AdmissionError::Unavailable)?;
         members.seats.insert(
             player,
             Member {
@@ -130,9 +134,11 @@ impl Room {
                     admin: false,
                 },
                 lease: request.lease,
+                presence_order: members.next_presence_order,
             },
         );
         members.circulating = circulating;
+        members.next_presence_order = next_presence_order;
         Ok(true)
     }
 }

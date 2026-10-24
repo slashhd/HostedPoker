@@ -30,6 +30,8 @@ use uuid::Uuid;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+#[path = "actor_departure_tests.rs"]
+mod departure_tests;
 #[path = "actor_settings_tests.rs"]
 mod settings_tests;
 
@@ -43,6 +45,18 @@ pub(super) struct Fixture {
 
 impl Fixture {
     pub(super) async fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        let (fixture, _, _) = Self::with_service().await?;
+        Ok(fixture)
+    }
+
+    async fn with_service() -> Result<
+        (
+            Self,
+            crate::auth::AuthService,
+            super::mailbox::ActorHandle<fake::FakeGame>,
+        ),
+        Box<dyn std::error::Error>,
+    > {
         let disk = database::TemporaryDatabase::new()?;
         let database = Database::open(&disk.path()).await?;
         let origin = "https://poker.example";
@@ -65,7 +79,7 @@ impl Fixture {
                 address,
             })
             .await?;
-        let registry = RoomRegistry::new(database.clone(), service);
+        let registry = RoomRegistry::new(database.clone(), service.clone());
         let member = registry
             .create(
                 AdmissionContext {
@@ -80,14 +94,19 @@ impl Fixture {
             .await?
             .handle;
         drop(registry);
-        let (actor, _, _) = RoomActor::attach(&member, fake::FakeGame::new, Arc::new(TokioClock))?;
-        Ok(Self {
-            actor,
-            member,
-            runtime,
-            database,
-            _disk: disk,
-        })
+        let (actor, handle, _) =
+            RoomActor::attach(&member, fake::FakeGame::new, Arc::new(TokioClock))?;
+        Ok((
+            Self {
+                actor,
+                member,
+                runtime,
+                database,
+                _disk: disk,
+            },
+            service,
+            handle,
+        ))
     }
 
     fn start(&mut self) -> Result<(), ActorError> {

@@ -35,6 +35,10 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             None
         };
         let circulating = self.circulating.checked_add(amount)?;
+        let next_presence_order = self
+            .next_presence_order
+            .checked_add(1)
+            .ok_or(AdmissionError::Unavailable)?;
         let revision = self
             .revision
             .checked_next()
@@ -52,9 +56,11 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 index,
                 admin: false,
                 lease: request.lease.clone(),
+                presence_order: self.next_presence_order,
             },
         );
         self.circulating = circulating;
+        self.next_presence_order = next_presence_order;
         self.revision = revision;
         self.publish().map_err(|_| AdmissionError::Unavailable)?;
         self.publish_transport(crate::protocol::events::ChangeKind::StateChanged);

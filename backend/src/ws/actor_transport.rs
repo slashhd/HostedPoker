@@ -43,7 +43,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
 }
 
 impl<Engine: RoomGame> RoomActor<Engine> {
-    fn wire_snapshot(&self, session: &SessionLease) -> Result<RoomSnapshot, ActorError> {
+    pub(super) fn wire_snapshot(&self, session: &SessionLease) -> Result<RoomSnapshot, ActorError> {
         let snapshot = self.snapshot(session)?;
         let admin = self
             .members
@@ -63,13 +63,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                     player_id: *player,
                     display_name: display_name.clone(),
                     guest,
-                    connected: self
-                        .subscribers
-                        .iter()
-                        .filter_map(std::sync::Weak::upgrade)
-                        .any(|sink| {
-                            sink.is_open() && sink.session.principal().player_id() == *player
-                        }),
+                    connected: self.connected(*player),
                 }
             })
             .collect();

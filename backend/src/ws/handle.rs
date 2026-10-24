@@ -42,12 +42,14 @@ pub struct SeatView {
 pub(super) struct Member {
     pub seat: SeatView,
     pub lease: SeatLease,
+    pub presence_order: u64,
 }
 
 #[derive(Debug)]
 pub(super) struct Members {
     pub seats: BTreeMap<PlayerId, Member>,
     pub circulating: ChipAmount,
+    pub next_presence_order: u64,
 }
 
 #[derive(Debug)]

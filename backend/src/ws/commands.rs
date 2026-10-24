@@ -65,6 +65,9 @@ pub enum ActorError {
     /// Effective administration pause prevents a new hand.
     #[error("room paused")]
     Paused,
+    /// Native departure cannot release the room's final member.
+    #[error("departure would orphan room")]
+    WouldOrphanRoom,
     /// Entropy, clock, revision or trusted integration invariant failed.
     #[error("room invariant failed")]
     Invariant,
@@ -90,7 +93,22 @@ pub struct Snapshot<View> {
     pub view: View,
 }
 
+/// Accepted native cash-out; the departing membership lease is already released.
+#[derive(Debug)]
+pub struct DepartureReceipt {
+    /// Single resulting membership revision.
+    pub revision: Revision,
+    /// The remaining authoritative administrator.
+    pub admin: PlayerId,
+    /// Exact ephemeral balance removed from the engine.
+    pub released_balance: super::game::SeatBalance,
+}
+
 pub(super) enum Message<Engine: RoomGame> {
+    Depart {
+        session: SessionLease,
+        reply: oneshot::Sender<Result<DepartureReceipt, ActorError>>,
+    },
     CheckSettings(SessionLease, oneshot::Sender<Result<(), ActorError>>),
     ReplaceSettings {
         session: SessionLease,

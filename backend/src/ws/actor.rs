@@ -27,6 +27,7 @@ pub(super) struct ActorMember {
     pub index: u32,
     pub admin: bool,
     pub lease: SeatLease,
+    pub presence_order: u64,
 }
 
 /// Owned actor task. Run it under the application's task supervisor.
@@ -36,6 +37,7 @@ pub struct RoomActor<Engine: RoomGame> {
     pub(super) engine: Engine,
     pub(super) settings: RoomSettings,
     pub(super) members: BTreeMap<PlayerId, ActorMember>,
+    pub(super) next_presence_order: u64,
     pub(super) circulating: ChipAmount,
     pub(super) revision: Revision,
     pub(super) hand: Option<HandId>,
@@ -131,6 +133,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 room: Arc::clone(&owner.room),
                 engine,
                 settings,
+                next_presence_order: members.next_presence_order,
                 members: members
                     .seats
                     .into_iter()
@@ -141,6 +144,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                                 index: member.seat.index,
                                 admin: member.seat.admin,
                                 lease: member.lease,
+                                presence_order: member.presence_order,
                             },
                         )
                     })

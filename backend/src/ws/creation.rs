@@ -67,34 +67,7 @@ impl RoomRegistry {
         if !session.is_valid() {
             return Err(AuthError::Session.into());
         }
-        let amount = request.settings.bounds().starting;
-        let inventory = if request.settings.visuals() {
-            Some(request.settings.chips.admit(amount, ChipAmount::ZERO)?)
-        } else {
-            request
-                .settings
-                .chips
-                .validate_admission(amount, ChipAmount::ZERO)?;
-            None
-        };
-        let player = seat_lease.principal().player_id();
-        let seat = SeatView {
-            index: 0,
-            player_id: player,
-            stack: amount,
-            inventory,
-            admin: true,
-        };
-        let members = Members {
-            seats: BTreeMap::from([(
-                player,
-                Member {
-                    seat,
-                    lease: seat_lease,
-                },
-            )]),
-            circulating: amount,
-        };
+        let members = creator_members(&request.settings, seat_lease)?;
         let room = Arc::new(Room {
             identity,
             code: code.clone(),
@@ -134,4 +107,38 @@ impl RoomRegistry {
             solver,
         ))
     }
+}
+
+fn creator_members(
+    settings: &super::settings::RoomSettings,
+    lease: crate::auth::SeatLease,
+) -> Result<Members, AdmissionError> {
+    let amount = settings.bounds().starting;
+    let inventory = if settings.visuals() {
+        Some(settings.chips.admit(amount, ChipAmount::ZERO)?)
+    } else {
+        settings
+            .chips
+            .validate_admission(amount, ChipAmount::ZERO)?;
+        None
+    };
+    let player = lease.principal().player_id();
+    Ok(Members {
+        seats: BTreeMap::from([(
+            player,
+            Member {
+                seat: SeatView {
+                    index: 0,
+                    player_id: player,
+                    stack: amount,
+                    inventory,
+                    admin: true,
+                },
+                lease,
+                presence_order: 0,
+            },
+        )]),
+        circulating: amount,
+        next_presence_order: 1,
+    })
 }

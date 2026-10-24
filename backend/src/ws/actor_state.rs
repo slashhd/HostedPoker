@@ -29,6 +29,7 @@ struct Transition {
 impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn dispatch(&mut self, message: Message<Engine>) -> Result<(), ActorError> {
         match message {
+            Message::Depart { session, reply } => self.depart(&session, reply)?,
             Message::CheckSettings(session, reply) => {
                 drop(reply.send(self.check_settings(&session)));
             }

@@ -1,6 +1,7 @@
 //! Bounded authenticated room admission foundations.
 
 pub mod actor;
+mod actor_departure;
 mod actor_members;
 mod actor_settings;
 mod actor_state;
@@ -29,6 +30,7 @@ pub mod nlhe_transport;
 pub mod outbound;
 mod ownership;
 mod prepared_settings;
+mod presence;
 pub mod registry;
 pub mod runtime;
 pub mod settings;
