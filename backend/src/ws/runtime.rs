@@ -3,6 +3,9 @@
 #[cfg(test)]
 mod failure_tests;
 mod ownership;
+mod settings;
+#[cfg(test)]
+mod settings_tests;
 
 use super::{
     Admission,
