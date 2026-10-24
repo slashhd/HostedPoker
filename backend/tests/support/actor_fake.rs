@@ -130,6 +130,14 @@ impl RoomGame for FakeGame {
         self.seats.insert(player, grant);
         Ok(())
     }
+    fn release(&mut self, player: PlayerId) -> Result<SeatBalance, EngineError> {
+        if self.lifecycle.playing().is_ok() || self.lifecycle.pending().is_some() {
+            return Err(EngineError::HandInProgress);
+        }
+        let balance = self.balance(player)?;
+        self.seats.remove(&player);
+        Ok(balance)
+    }
     fn prepare_start(&self, hand: HandId) -> Result<HandStart, EngineError> {
         HandStart::new(
             hand,

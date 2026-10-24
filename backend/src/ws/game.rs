@@ -38,6 +38,14 @@ pub trait RoomGame: GameEngine {
     /// # Errors
     /// Rejects invalid or occupied seats without mutation.
     fn admit(&mut self, grant: SeatGrant) -> Result<(), EngineError>;
+    /// Removes only the next-hand seat and returns its exact current balance.
+    /// Allowed before the first hand or after exact outcome commit; retains
+    /// completed results, position anchors, configuration and solver ownership.
+    /// Empty-roster policy and authorization belong to the caller.
+    /// # Errors
+    /// Rejects any playing/pending hand (including undealt reservations) with
+    /// `HandInProgress`, or an unknown player with `UnknownParticipant`, atomically.
+    fn release(&mut self, player: PlayerId) -> Result<SeatBalance, EngineError>;
     /// Prepares the eligible frozen participant set from current engine balances.
     /// # Errors
     /// Rejects invalid eligibility or a current playing/pending hand.

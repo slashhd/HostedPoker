@@ -14,7 +14,7 @@ use crate::engine::{
         seating::{Availability, SeatIndex, SeatedPlayer},
         settlement::PreparedOutcome,
         state::{HandPreparation, NlheState},
-        view::PlayerView,
+        view::{PlayerView, ViewPhase},
     },
     outcome::OutcomeIdentity,
     participants::HandStart,
@@ -180,6 +180,28 @@ impl RoomGame for NlheGame {
         self.state
             .set_seat(seat, Some(player))
             .map_err(|_| EngineError::IllegalAction)
+    }
+
+    fn release(&mut self, player: PlayerId) -> Result<SeatBalance, EngineError> {
+        match self.state.public_phase() {
+            ViewPhase::Waiting | ViewPhase::ResultDisplay => {}
+            ViewPhase::Playing(_) | ViewPhase::Settling => return Err(EngineError::HandInProgress),
+        }
+        let index = self
+            .state
+            .seats()
+            .iter()
+            .position(|seat| {
+                seat.as_ref()
+                    .is_some_and(|seat| seat.participant().player_id() == player)
+            })
+            .ok_or(EngineError::UnknownParticipant(player))?;
+        let balance = self.balance(player)?;
+        let seat = SeatIndex::new(index).map_err(|_| EngineError::IllegalAction)?;
+        self.state
+            .set_seat(seat, None)
+            .map_err(|_| EngineError::IllegalAction)?;
+        Ok(balance)
     }
 
     fn prepare_start(&self, hand: HandId) -> Result<HandStart, EngineError> {
