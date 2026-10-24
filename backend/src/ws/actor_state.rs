@@ -29,6 +29,16 @@ struct Transition {
 impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn dispatch(&mut self, message: Message<Engine>) -> Result<(), ActorError> {
         match message {
+            Message::CheckSettings(session, reply) => {
+                drop(reply.send(self.check_settings(&session)));
+            }
+            Message::ReplaceSettings {
+                session,
+                prepared,
+                reply,
+            } => {
+                drop(reply.send(self.replace_settings(&session, prepared)));
+            }
             Message::PublicSummary(request) => {
                 let result = if request.session.is_valid() {
                     Ok(super::lobby::PublicRoomObservation {

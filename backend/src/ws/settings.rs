@@ -1,4 +1,4 @@
-//! Checked creation-time room settings, independent of transport DTOs.
+//! Checked room settings for creation and sole-admin pre-first-hand replacement.
 
 use crate::engine::{
     chips::{BuyInBounds, ChipConfig, ChipError, CirculatingCap, Denominations},

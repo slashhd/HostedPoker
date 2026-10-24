@@ -2,6 +2,7 @@
 
 pub mod actor;
 mod actor_members;
+mod actor_settings;
 mod actor_state;
 #[cfg(test)]
 mod actor_tests;
@@ -22,10 +23,12 @@ mod lobby;
 mod lobby_live;
 pub mod lobby_parts;
 pub mod mailbox;
+mod mailbox_settings;
 pub mod nlhe;
 pub mod nlhe_transport;
 pub mod outbound;
 mod ownership;
+mod prepared_settings;
 pub mod registry;
 pub mod runtime;
 pub mod settings;
@@ -34,3 +37,4 @@ mod socket_budget;
 pub mod transport;
 
 pub use handle::{Admission, RoomHandle, RoomIdentity, SeatView};
+pub use prepared_settings::PreparedSettings;

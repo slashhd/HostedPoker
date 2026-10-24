@@ -91,6 +91,12 @@ pub struct Snapshot<View> {
 }
 
 pub(super) enum Message<Engine: RoomGame> {
+    CheckSettings(SessionLease, oneshot::Sender<Result<(), ActorError>>),
+    ReplaceSettings {
+        session: SessionLease,
+        prepared: super::PreparedSettings<Engine>,
+        reply: oneshot::Sender<Result<Revision, ActorError>>,
+    },
     PublicSummary(super::lobby::SummaryRequest),
     Start(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
     Admin {

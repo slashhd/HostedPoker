@@ -133,7 +133,7 @@ impl<Engine: RoomGame> ActorHandle<Engine> {
         })
     }
 
-    fn check_room(&self, member: &RoomHandle) -> Result<(), ActorError> {
+    pub(super) fn check_room(&self, member: &RoomHandle) -> Result<(), ActorError> {
         if member.identity() != self.room {
             return Err(ActorError::Forbidden);
         }

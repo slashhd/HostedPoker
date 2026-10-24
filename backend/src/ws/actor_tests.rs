@@ -30,6 +30,9 @@ use uuid::Uuid;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+#[path = "actor_settings_tests.rs"]
+mod settings_tests;
+
 pub(super) struct Fixture {
     actor: RoomActor<fake::FakeGame>,
     pub(super) member: super::RoomHandle,
