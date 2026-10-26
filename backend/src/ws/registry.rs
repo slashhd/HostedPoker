@@ -68,7 +68,25 @@ impl RoomRegistry {
             room,
             session: session.clone(),
         };
-        handle.seat().map_err(|_| ProtocolError::Forbidden {})?;
+        {
+            let owner = handle
+                .room
+                .owner
+                .lock()
+                .map_err(|_| ProtocolError::Internal {})?;
+            match &owner.state {
+                super::ownership::OwnerState::Stopped
+                | super::ownership::OwnerState::IntentionalClosed { .. } => {
+                    return Err(ProtocolError::RoomUnavailable {});
+                }
+                super::ownership::OwnerState::Lobby(_)
+                | super::ownership::OwnerState::Running { .. } => {
+                    owner
+                        .seat(session.principal().player_id())
+                        .map_err(|_| ProtocolError::Forbidden {})?;
+                }
+            }
+        }
         Ok(handle)
     }
 

@@ -105,6 +105,7 @@ pub struct DepartureReceipt {
 }
 
 pub(super) enum Message<Engine: RoomGame> {
+    Close(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
     Depart {
         session: SessionLease,
         reply: oneshot::Sender<Result<DepartureReceipt, ActorError>>,

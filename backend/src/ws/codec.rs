@@ -49,6 +49,12 @@ pub(super) fn dispatch(
             incarnation_id,
             ..
         } => (command_id, room_id, incarnation_id, Operation::Start),
+        ClientMessage::Close {
+            command_id,
+            room_id,
+            incarnation_id,
+            ..
+        } => (command_id, room_id, incarnation_id, Operation::Close),
         ClientMessage::PlayerAction {
             command_id,
             room_id,
@@ -85,7 +91,6 @@ pub(super) fn dispatch(
         | ClientMessage::Rebuy { .. }
         | ClientMessage::Pause { .. }
         | ClientMessage::Resume { .. }
-        | ClientMessage::Close { .. }
         | ClientMessage::UpdateSettings { .. } => return Err(ProtocolError::IllegalAction {}),
     };
     let identity = RoomIdentity {
@@ -103,7 +108,9 @@ pub(super) fn dispatch(
             super::ownership::OwnerState::Running { transport, .. } => {
                 transport.clone().ok_or(ProtocolError::RoomUnavailable {})?
             }
-            super::ownership::OwnerState::Lobby(_) | super::ownership::OwnerState::Stopped => {
+            super::ownership::OwnerState::Lobby(_)
+            | super::ownership::OwnerState::Stopped
+            | super::ownership::OwnerState::IntentionalClosed { .. } => {
                 return Err(ProtocolError::RoomUnavailable {});
             }
         }

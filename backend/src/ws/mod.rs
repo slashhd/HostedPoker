@@ -1,7 +1,9 @@
 //! Bounded authenticated room admission foundations.
 
 pub mod actor;
+mod actor_close;
 mod actor_departure;
+mod actor_drain;
 mod actor_members;
 mod actor_settings;
 mod actor_state;
@@ -16,6 +18,7 @@ pub mod commands;
 mod connection;
 mod creation;
 mod delivery;
+mod delivery_binding;
 pub mod game;
 mod handle;
 pub mod handler;

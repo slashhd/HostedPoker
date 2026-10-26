@@ -37,6 +37,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
 
     fn check_departure(&self, session: &SessionLease) -> Result<PlayerId, ActorError> {
         let player = self.authorize(session)?;
+        self.check_close_intent()?;
         if self.engine.pending_outcome().is_some() {
             return Err(ActorError::Settling);
         }

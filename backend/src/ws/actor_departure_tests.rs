@@ -13,7 +13,7 @@ use crate::{
 use std::sync::Arc;
 use tokio::sync::oneshot;
 
-async fn admission(
+pub(super) async fn admission(
     fixture: &Fixture,
     service: &crate::auth::AuthService,
 ) -> Result<AdmissionRequest, Box<dyn std::error::Error>> {

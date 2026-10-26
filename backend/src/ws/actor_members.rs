@@ -16,6 +16,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         if !request.session.is_valid() {
             return Err(AuthError::Session.into());
         }
+        if self.close_intent.is_some() {
+            return Err(AdmissionError::Room);
+        }
         let player = request.lease.principal().player_id();
         if self.members.contains_key(&player) {
             return Ok(false);
@@ -99,7 +102,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 self.room.notify_lobby();
                 Ok(())
             }
-            OwnerState::Lobby(_) | OwnerState::Stopped => Err(ActorError::Closed),
+            OwnerState::Lobby(_) | OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => {
+                Err(ActorError::Closed)
+            }
         }
     }
 }

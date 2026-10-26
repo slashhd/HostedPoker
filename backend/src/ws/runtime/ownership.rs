@@ -24,12 +24,14 @@ impl Retirement {
 
 impl Drop for Retirement {
     fn drop(&mut self) {
-        let mut owner = match self.room.owner.lock() {
-            Ok(owner) => owner,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        owner.state = OwnerState::Stopped;
-        drop(owner);
+        match self.room.owner.lock() {
+            Ok(mut owner) => {
+                if !matches!(owner.state, OwnerState::IntentionalClosed { .. }) {
+                    owner.state = OwnerState::Stopped;
+                }
+            }
+            Err(poisoned) => poisoned.into_inner().state = OwnerState::Stopped,
+        }
         let mut state = match self.registry.state.lock() {
             Ok(state) => state,
             Err(poisoned) => poisoned.into_inner(),

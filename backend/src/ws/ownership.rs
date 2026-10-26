@@ -6,7 +6,10 @@ use super::{
 };
 use crate::{
     auth::{AuthError, SeatLease, SessionLease},
-    engine::{ids::PlayerId, money::ChipAmount},
+    engine::{
+        ids::PlayerId,
+        money::{ChipAmount, Revision},
+    },
 };
 use std::{collections::BTreeMap, fmt::Debug, sync::Arc};
 use tokio::sync::oneshot;
@@ -39,6 +42,9 @@ pub(super) enum OwnerState {
         circulating: ChipAmount,
     },
     Stopped,
+    IntentionalClosed {
+        revision: Revision,
+    },
 }
 
 impl RoomOwner {
@@ -48,7 +54,7 @@ impl RoomOwner {
                 members.seats.get(&player).map(|member| member.seat.clone())
             }
             OwnerState::Running { seats, .. } => seats.get(&player).cloned(),
-            OwnerState::Stopped => None,
+            OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => None,
         }
         .ok_or(AdmissionError::Room)
     }
@@ -59,7 +65,7 @@ impl RoomOwner {
             OwnerState::Running {
                 seats, circulating, ..
             } => Ok((seats.len(), *circulating)),
-            OwnerState::Stopped => Err(AdmissionError::Room),
+            OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => Err(AdmissionError::Room),
         }
     }
 }
@@ -83,7 +89,9 @@ impl Room {
                     port.submit(AdmissionRequest { reply, ..request })?;
                     receiver
                 }
-                OwnerState::Stopped => return Err(AdmissionError::Room),
+                OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => {
+                    return Err(AdmissionError::Room);
+                }
             }
         };
         receiver.await.map_err(|_| AdmissionError::Unavailable)?

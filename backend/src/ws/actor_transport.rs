@@ -96,37 +96,39 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn wire(&mut self, request: WireRequest<crate::protocol::dto::PlayerAction>) {
-        let result = self
-            .authorize(&request.session)
-            .and_then(|_| match request.operation {
-                Operation::Subscribe | Operation::Snapshot => {
-                    self.subscribers
-                        .retain(|sink| sink.upgrade().is_some_and(|sink| sink.is_open()));
-                    if matches!(request.operation, Operation::Subscribe)
-                        && !self
-                            .subscribers
-                            .iter()
-                            .any(|sink| sink.ptr_eq(&Arc::downgrade(&request.delivery)))
-                    {
-                        if self.subscribers.len() >= 512 {
-                            return Err(ActorError::Busy);
+        let result =
+            self.authorize(&request.session)
+                .and_then(|_| match request.operation {
+                    Operation::Subscribe | Operation::Snapshot => {
+                        self.subscribers
+                            .retain(|sink| sink.upgrade().is_some_and(|sink| sink.is_open()));
+                        if matches!(request.operation, Operation::Subscribe)
+                            && !self
+                                .subscribers
+                                .iter()
+                                .any(|sink| sink.ptr_eq(&Arc::downgrade(&request.delivery)))
+                        {
+                            if self.subscribers.len() >= 512 {
+                                return Err(ActorError::Busy);
+                            }
+                            self.subscribers.push(Arc::downgrade(&request.delivery));
                         }
-                        self.subscribers.push(Arc::downgrade(&request.delivery));
+                        let snapshot = self.wire_snapshot(&request.session)?;
+                        request.delivery.push(&ServerMessage::RoomSnapshot {
+                            protocol_version: V1,
+                            snapshot,
+                        });
+                        Ok(self.revision)
                     }
-                    let snapshot = self.wire_snapshot(&request.session)?;
-                    request.delivery.push(&ServerMessage::RoomSnapshot {
-                        protocol_version: V1,
-                        snapshot,
-                    });
-                    Ok(self.revision)
-                }
-                Operation::Start => self.start(&request.session),
-                Operation::Action(context, action) => {
-                    let view = self.snapshot(&request.session)?.view;
-                    let action = self.decoder.ok_or(ActorError::Invariant)?(action, view)?;
-                    self.action(&request.session, (context, action))
-                }
-            });
+                    Operation::Start => self.start(&request.session),
+                    Operation::Close => self
+                        .request_close(&request.session, Some(Arc::downgrade(&request.delivery))),
+                    Operation::Action(context, action) => {
+                        let view = self.snapshot(&request.session)?.view;
+                        let action = self.decoder.ok_or(ActorError::Invariant)?(action, view)?;
+                        self.action(&request.session, (context, action))
+                    }
+                });
         let status = match result {
             Ok(_) => CommandStatus::Accepted {},
             Err(error) => CommandStatus::Rejected {

@@ -30,6 +30,12 @@ use uuid::Uuid;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+#[path = "actor_close_auth_tests.rs"]
+mod close_auth_tests;
+#[path = "actor_close_drain_tests.rs"]
+mod close_drain_tests;
+#[path = "actor_close_tests.rs"]
+mod close_tests;
 #[path = "actor_departure_tests.rs"]
 mod departure_tests;
 #[path = "actor_settings_tests.rs"]
@@ -57,13 +63,26 @@ impl Fixture {
         ),
         Box<dyn std::error::Error>,
     > {
+        Self::with_clock(Arc::new(SystemClock)).await
+    }
+
+    async fn with_clock(
+        clock: Arc<dyn crate::auth::Clock>,
+    ) -> Result<
+        (
+            Self,
+            crate::auth::AuthService,
+            super::mailbox::ActorHandle<fake::FakeGame>,
+        ),
+        Box<dyn std::error::Error>,
+    > {
         let disk = database::TemporaryDatabase::new()?;
         let database = Database::open(&disk.path()).await?;
         let origin = "https://poker.example";
         let (service, runtime) = AuthRuntime::start(
             &database,
             RequestPolicy::new(origin, TransportSecurity::Https)?,
-            Arc::new(SystemClock),
+            clock,
         )
         .await?;
         let address = "127.0.0.1".parse()?;

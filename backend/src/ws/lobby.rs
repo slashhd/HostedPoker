@@ -88,7 +88,7 @@ async fn summary(room: Arc<Room>, session: &SessionLease) -> Result<RoomSummary,
                 drop(owner);
                 return encode(&room, observation);
             }
-            OwnerState::Stopped => {
+            OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => {
                 let observation = PublicRoomObservation {
                     occupied: 0,
                     phase: Phase::Closed {},

@@ -35,6 +35,19 @@ impl<Engine: RoomGame> fmt::Debug for ActorHandle<Engine> {
 }
 
 impl<Engine: RoomGame> ActorHandle<Engine> {
+    /// Accepts close intent; active hands still require their exact successful settlement receipt.
+    /// The returned revision acknowledges the request, not completed room retirement.
+    /// # Errors
+    /// Rejects invalid/non-admin/foreign authority, duplicate intent and unavailable inboxes.
+    /// # Cancel Safety
+    /// Cancelling the reply does not undo an enqueued request.
+    pub async fn request_close(&self, member: &RoomHandle) -> Result<Revision, ActorError> {
+        self.check_room(member)?;
+        let (reply, receiver) = oneshot::channel();
+        self.send(Message::Close(member.session.clone(), reply))?;
+        receiver.await.map_err(|_| ActorError::Closed)?
+    }
+
     /// Releases only the authenticated caller's seat between committed hands.
     /// # Errors
     /// Rejects foreign, expired or absent membership, live/pending hands and the final seat.

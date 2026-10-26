@@ -55,6 +55,7 @@ pub(super) enum Operation<Action> {
     Subscribe,
     Snapshot,
     Start,
+    Close,
     Action(ActionContext, Action),
 }
 

@@ -44,8 +44,10 @@ pub struct RoomActor<Engine: RoomGame> {
     pub(super) turn: Option<Turn>,
     pub(super) generation: u64,
     pub(super) control: super::admin::Control,
+    pub(super) close_intent: Option<super::actor_close::CloseIntent>,
+    pub(super) close_completed: bool,
     pub(super) clock: Arc<dyn MonotonicClock>,
-    inbox: mpsc::Receiver<Message<Engine>>,
+    pub(super) inbox: mpsc::Receiver<Message<Engine>>,
     pub(super) settlements: mpsc::Sender<SettlementRequest>,
     pub(super) receipt: Option<(OutcomeIdentity, oneshot::Receiver<OutcomeIdentity>)>,
     pub(super) submitted: Option<OutcomeIdentity>,
@@ -155,6 +157,8 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 turn: None,
                 generation: 0,
                 control: super::admin::Control::Running,
+                close_intent: None,
+                close_completed: false,
                 clock,
                 inbox,
                 settlements,
@@ -189,13 +193,31 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                     }
                 },
             };
+            let had_close_intent = self.close_intent.is_some();
             self.dispatch(message)?;
+            if self.finalize_close()? {
+                return Ok(());
+            }
+            if !had_close_intent && self.close_intent.is_some() {
+                self.publish_transport(crate::protocol::events::ChangeKind::StateChanged);
+            }
         }
     }
 }
 
 impl<Engine: RoomGame> Drop for RoomActor<Engine> {
     fn drop(&mut self) {
+        if self.close_completed {
+            return;
+        }
+        if let Some(sink) = self
+            .close_intent
+            .as_ref()
+            .and_then(|intent| intent.requester.as_ref())
+            .and_then(std::sync::Weak::upgrade)
+        {
+            sink.close();
+        }
         for sink in self.subscribers.iter().filter_map(std::sync::Weak::upgrade) {
             sink.close();
         }

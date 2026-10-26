@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn check_settings(&self, session: &SessionLease) -> Result<(), ActorError> {
         self.authorize_admin(session)?;
+        self.check_close_intent()?;
         if self.engine.pending_outcome().is_some() {
             return Err(ActorError::Settling);
         }
@@ -119,7 +120,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                     owner.settings = published_settings;
                     previous
                 }
-                OwnerState::Lobby(_) | OwnerState::Stopped => return Err(ActorError::Closed),
+                OwnerState::Lobby(_)
+                | OwnerState::Stopped
+                | OwnerState::IntentionalClosed { .. } => return Err(ActorError::Closed),
             }
         };
         drop(previous);

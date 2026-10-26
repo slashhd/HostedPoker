@@ -36,7 +36,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         }
     }
 
-    fn between_hands(&self) -> bool {
+    pub(super) fn between_hands(&self) -> bool {
         match self.engine.public_phase() {
             Phase::Waiting {} | Phase::ResultDisplay {} | Phase::Paused {} => true,
             Phase::Preflop {}
@@ -50,6 +50,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn check_start_control(&self) -> Result<(), ActorError> {
+        self.check_close_intent()?;
         if self.engine.pending_outcome().is_some() {
             return Err(ActorError::Settling);
         }
@@ -65,6 +66,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         command: AdminCommand,
     ) -> Result<Revision, ActorError> {
         self.authorize_admin(session)?;
+        self.check_close_intent()?;
         let next = match command {
             AdminCommand::Pause => {
                 match self.control {
