@@ -104,7 +104,7 @@ async fn malformed_identity_foreign_room_and_future_controls_are_typed_rejection
     assert!(matches!(
         support::receive(&mut socket).await?,
         ServerMessage::Error {
-            error: ProtocolError::IllegalAction {},
+            error: ProtocolError::Forbidden {},
             ..
         }
     ));

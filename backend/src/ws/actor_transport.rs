@@ -1,5 +1,6 @@
 use super::{
     actor::RoomActor,
+    admin::AdminCommand,
     commands::ActorError,
     game::RoomGame,
     mailbox::ActorHandle,
@@ -126,6 +127,8 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                         Ok(self.revision)
                     }
                     Operation::Start => self.start(&request.session),
+                    Operation::Pause => self.administer(&request.session, AdminCommand::Pause),
+                    Operation::Resume => self.administer(&request.session, AdminCommand::Resume),
                     Operation::Close => self
                         .request_close(&request.session, Some(Arc::downgrade(&request.delivery))),
                     Operation::Action(context, action) => {

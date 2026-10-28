@@ -10,7 +10,11 @@ use crate::{
 };
 use openholdem_backend::{
     engine::outcome::PendingOutcome,
-    protocol::{dto::views::RoomSnapshot, errors::ProtocolError, events::ServerMessage},
+    protocol::{
+        dto::views::RoomSnapshot,
+        errors::ProtocolError,
+        events::{CommandStatus, ServerMessage},
+    },
     ws::{commands::ActorError, settlement_port::SettlementRequest},
 };
 
@@ -124,21 +128,24 @@ impl Flow<'_> {
             CloseTiming::BeforeFailure | CloseTiming::AfterCommit => {}
         }
         checks::denied(self.table, &views).await?;
-        wire::command(
-            self.channels.requester,
-            self.table.member(0)?.identity(),
-            "resume",
-        )
-        .await?;
+        let nonadmin = self
+            .channels
+            .subscribers
+            .get_mut(1)
+            .ok_or("nonadmin socket")?;
+        wire::command(nonadmin, self.table.member(0)?.identity(), "resume").await?;
         require(
             matches!(
-                socket::receive(self.channels.requester).await?,
-                ServerMessage::Error {
-                    error: ProtocolError::IllegalAction {},
+                socket::receive(nonadmin).await?,
+                ServerMessage::CommandResult {
+                    command_id,
+                    revision,
+                    status: CommandStatus::Rejected { error: ProtocolError::Forbidden {} },
                     ..
-                }
+                } if command_id.0.to_string() == "00000000-0000-0000-0000-000000000002"
+                    && revision == views.first().ok_or("failed view")?.revision
             ),
-            "wire Resume remains codec-rejected; only native control is exercised",
+            "nonadmin wire Resume Forbidden with exact commandId and unchanged failed revision",
         )?;
         checks::unchanged(self.table, &views).await?;
         Ok(Frozen { outcome, views })

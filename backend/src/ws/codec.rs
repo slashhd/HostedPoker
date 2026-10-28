@@ -49,6 +49,18 @@ pub(super) fn dispatch(
             incarnation_id,
             ..
         } => (command_id, room_id, incarnation_id, Operation::Start),
+        ClientMessage::Pause {
+            command_id,
+            room_id,
+            incarnation_id,
+            ..
+        } => (command_id, room_id, incarnation_id, Operation::Pause),
+        ClientMessage::Resume {
+            command_id,
+            room_id,
+            incarnation_id,
+            ..
+        } => (command_id, room_id, incarnation_id, Operation::Resume),
         ClientMessage::Close {
             command_id,
             room_id,
@@ -89,8 +101,6 @@ pub(super) fn dispatch(
         ClientMessage::SetSitOut { .. }
         | ClientMessage::LeaveRoom { .. }
         | ClientMessage::Rebuy { .. }
-        | ClientMessage::Pause { .. }
-        | ClientMessage::Resume { .. }
         | ClientMessage::UpdateSettings { .. } => return Err(ProtocolError::IllegalAction {}),
     };
     let identity = RoomIdentity {
@@ -98,23 +108,7 @@ pub(super) fn dispatch(
         incarnation_id: incarnation_id.0,
     };
     let member = registry.member(&delivery.session, identity)?;
-    let port = {
-        let owner = member
-            .room
-            .owner
-            .lock()
-            .map_err(|_| ProtocolError::Internal {})?;
-        match &owner.state {
-            super::ownership::OwnerState::Running { transport, .. } => {
-                transport.clone().ok_or(ProtocolError::RoomUnavailable {})?
-            }
-            super::ownership::OwnerState::Lobby(_)
-            | super::ownership::OwnerState::Stopped
-            | super::ownership::OwnerState::IntentionalClosed { .. } => {
-                return Err(ProtocolError::RoomUnavailable {});
-            }
-        }
-    };
+    let port = running_transport(&member)?;
     if !delivery.bind(member) {
         return Err(ProtocolError::Forbidden {});
     }
@@ -125,6 +119,26 @@ pub(super) fn dispatch(
         delivery: Arc::clone(delivery),
     })
     .map_err(|error| actor_error(&error))
+}
+
+fn running_transport(
+    member: &super::RoomHandle,
+) -> Result<Arc<dyn super::transport::TransportPort>, ProtocolError> {
+    let owner = member
+        .room
+        .owner
+        .lock()
+        .map_err(|_| ProtocolError::Internal {})?;
+    match &owner.state {
+        super::ownership::OwnerState::Running { transport, .. } => {
+            transport.clone().ok_or(ProtocolError::RoomUnavailable {})
+        }
+        super::ownership::OwnerState::Lobby(_)
+        | super::ownership::OwnerState::Stopped
+        | super::ownership::OwnerState::IntentionalClosed { .. } => {
+            Err(ProtocolError::RoomUnavailable {})
+        }
+    }
 }
 
 pub(super) fn error(delivery: &Delivery, error: ProtocolError) {
