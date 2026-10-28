@@ -6,10 +6,14 @@ mod database;
 mod deferred;
 #[path = "support/lobby_http.rs"]
 mod http;
+#[path = "support/close_immediate.rs"]
+mod immediate;
 #[path = "support/close_progress.rs"]
 mod progress;
 #[path = "support/rooms.rs"]
 mod rooms;
+#[path = "../examples/support/admin_socket.rs"]
+mod socket;
 #[path = "support/departure_fixture.rs"]
 mod support;
 #[path = "support/close_wire.rs"]
@@ -17,12 +21,12 @@ mod wire;
 
 #[tokio::test]
 async fn subscribed_close_preserves_terminal_and_releases_membership() -> rooms::TestResult {
-    wire::immediate(true).await
+    immediate::immediate(true).await
 }
 
 #[tokio::test]
 async fn nonsubscribed_close_preserves_ack_without_implicit_subscription() -> rooms::TestResult {
-    wire::immediate(false).await
+    immediate::immediate(false).await
 }
 
 #[tokio::test]

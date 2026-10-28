@@ -1,8 +1,4 @@
-use super::{
-    http::Http,
-    support::Table,
-    wire::{self, socket},
-};
+use super::{http::Http, socket, support::Table, wire};
 use openholdem_backend::{
     protocol::{
         dto::views::Phase,

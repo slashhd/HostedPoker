@@ -1,7 +1,8 @@
 use super::{
     http::Http,
+    socket,
     support::Table,
-    wire::{accepted, command, require, socket},
+    wire::{accepted, command, require},
 };
 use futures_util::SinkExt;
 use openholdem_backend::{
