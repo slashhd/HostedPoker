@@ -3,7 +3,6 @@ use super::{
     clock::deadline,
     commands::{ActionContext, ActorError, Message, Snapshot, SystemCommand, Turn},
     game::RoomGame,
-    settlement_port::SettlementRequest,
 };
 use crate::protocol::events::ChangeKind;
 use crate::{
@@ -11,15 +10,13 @@ use crate::{
     engine::{
         ids::{HandId, PlayerId, TurnId},
         money::Revision,
-        outcome::GameOutcome,
     },
 };
 use rand::TryRngCore;
-use tokio::sync::oneshot;
 use uuid::Uuid;
 
 #[derive(Clone, Copy)]
-struct Transition {
+pub(super) struct Transition {
     revision: Revision,
     generation: u64,
     id: TurnId,
@@ -152,21 +149,6 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                     .apply_action(notification.player, Engine::timeout_action(legal))?;
                 self.finish_transition(transition, ChangeKind::StateChanged)?;
             }
-            SystemCommand::Storage { expected, received } => {
-                if expected != received
-                    || self
-                        .engine
-                        .pending_outcome()
-                        .map(|outcome| outcome.settlement().identity())
-                        != Some(expected)
-                {
-                    return Ok(());
-                }
-                let transition = self.prepare_transition()?;
-                self.engine.commit_outcome(received)?;
-                self.committed_control();
-                self.finish_transition(transition, ChangeKind::HandCompleted)?;
-            }
         }
         Ok(())
     }
@@ -186,7 +168,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         })
     }
 
-    fn prepare_transition(&self) -> Result<Transition, ActorError> {
+    pub(super) fn prepare_transition(&self) -> Result<Transition, ActorError> {
         Ok(Transition {
             revision: self
                 .revision
@@ -202,7 +184,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         })
     }
 
-    fn finish_transition(
+    pub(super) fn finish_transition(
         &mut self,
         transition: Transition,
         kind: ChangeKind,
@@ -221,25 +203,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         };
         self.publish()?;
         self.publish_transport(kind);
-        if let Some(outcome) = self.engine.pending_outcome() {
-            let outcome = outcome.settlement();
-            if self.submitted != Some(outcome.identity()) {
-                let (reply, receiver) = oneshot::channel();
-                let identity = outcome.identity();
-                match self.settlements.try_send(SettlementRequest {
-                    outcome: outcome.clone(),
-                    reply,
-                }) {
-                    Ok(()) => self.receipt = Some((identity, receiver)),
-                    Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {}
-                    Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
-                        return Err(ActorError::Invariant);
-                    }
-                }
-                self.submitted = Some(identity);
-            }
-        }
-        Ok(())
+        self.submit_settlement()
     }
 }
 

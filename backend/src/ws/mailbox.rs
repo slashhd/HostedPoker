@@ -76,9 +76,12 @@ impl<Engine: RoomGame> ActorHandle<Engine> {
             .await
     }
 
-    /// Removes a pause only between hands, never acknowledging pending storage.
+    /// Retries explicitly failed storage with the identical frozen outcome, even under close intent.
+    /// Storage retry preserves manual pause; a second Resume after commit removes it.
+    /// Otherwise removes a pause only between hands, never acknowledging pending storage.
     /// # Errors
-    /// Rejects foreign/unauthorized requests, active hands, pending outcomes or inbox failure.
+    /// Rejects foreign/unauthorized requests, active hands, unconfirmed/in-flight outcomes,
+    /// or unavailable inbox/storage ports. Rejected retry preserves failure eligibility.
     /// # Cancel Safety
     /// Once enqueued, cancelling the reply does not undo the control operation.
     pub async fn resume(&self, member: &RoomHandle) -> Result<Revision, ActorError> {

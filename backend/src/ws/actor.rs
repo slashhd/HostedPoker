@@ -16,12 +16,11 @@ use crate::{
     engine::{
         ids::{HandId, PlayerId},
         money::{ChipAmount, Revision},
-        outcome::OutcomeIdentity,
         participants::Participant,
     },
 };
 use std::{collections::BTreeMap, fmt, sync::Arc};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 
 pub(super) struct ActorMember {
     pub index: u32,
@@ -49,8 +48,7 @@ pub struct RoomActor<Engine: RoomGame> {
     pub(super) clock: Arc<dyn MonotonicClock>,
     pub(super) inbox: mpsc::Receiver<Message<Engine>>,
     pub(super) settlements: mpsc::Sender<SettlementRequest>,
-    pub(super) receipt: Option<(OutcomeIdentity, oneshot::Receiver<OutcomeIdentity>)>,
-    pub(super) submitted: Option<OutcomeIdentity>,
+    pub(super) settlement: super::actor_settlement::SettlementTracker,
     pub(super) projector: Option<super::transport::Projector<Engine::View>>,
     pub(super) decoder: Option<super::transport::Decoder<Engine>>,
     pub(super) subscribers: Vec<std::sync::Weak<super::delivery::Delivery>>,
@@ -162,8 +160,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 clock,
                 inbox,
                 settlements,
-                receipt: None,
-                submitted: None,
+                settlement: super::actor_settlement::SettlementTracker::Idle,
                 projector: None,
                 decoder: None,
                 subscribers: Vec::new(),
@@ -179,22 +176,20 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
     pub async fn run(mut self) -> Result<(), ActorError> {
         loop {
             let turn = self.turn;
-            let message = tokio::select! {
-                message = self.inbox.recv() => match message { Some(message) => message, None => return Ok(()) },
+            let had_close_intent = self.close_intent.is_some();
+            tokio::select! {
+                message = self.inbox.recv() => match message {
+                    Some(message) => self.dispatch(message)?,
+                    None => return Ok(()),
+                },
                 () = wait_turn(turn) => {
                     let Some(turn) = turn else { return Err(ActorError::Invariant); };
-                    Message::System(SystemCommand::Timeout(turn))
+                    self.dispatch(Message::System(SystemCommand::Timeout(turn)))?;
                 },
-                receipt = wait_receipt(&mut self.receipt) => {
-                    let Some((expected, _)) = self.receipt.take() else { return Err(ActorError::Invariant); };
-                    match receipt {
-                        Ok(received) => Message::System(SystemCommand::Storage { expected, received }),
-                        Err(_) => continue,
-                    }
+                completion = self.settlement.wait() => {
+                    self.complete_settlement(completion)?;
                 },
-            };
-            let had_close_intent = self.close_intent.is_some();
-            self.dispatch(message)?;
+            }
             if self.finalize_close()? {
                 return Ok(());
             }
@@ -234,15 +229,6 @@ impl<Engine: RoomGame> Drop for RoomActor<Engine> {
 async fn wait_turn(turn: Option<Turn>) {
     match turn {
         Some(turn) => tokio::time::sleep_until(turn.deadline).await,
-        None => std::future::pending().await,
-    }
-}
-
-async fn wait_receipt(
-    receipt: &mut Option<(OutcomeIdentity, oneshot::Receiver<OutcomeIdentity>)>,
-) -> Result<OutcomeIdentity, oneshot::error::RecvError> {
-    match receipt {
-        Some((_, receiver)) => receiver.await,
         None => std::future::pending().await,
     }
 }

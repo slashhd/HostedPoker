@@ -6,6 +6,7 @@ mod actor_departure;
 mod actor_drain;
 mod actor_members;
 mod actor_settings;
+mod actor_settlement;
 mod actor_state;
 #[cfg(test)]
 mod actor_tests;

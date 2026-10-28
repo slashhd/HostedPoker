@@ -27,6 +27,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn public_phase(&self) -> Phase {
+        if self.settlement.failed().is_some() {
+            return Phase::PersistenceFailed {};
+        }
         if self.engine.pending_outcome().is_some() {
             return Phase::Settling {};
         }
@@ -66,6 +69,12 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         command: AdminCommand,
     ) -> Result<Revision, ActorError> {
         self.authorize_admin(session)?;
+        match command {
+            AdminCommand::Resume if self.settlement.failed().is_some() => {
+                return self.retry_settlement();
+            }
+            AdminCommand::Pause | AdminCommand::Resume => {}
+        }
         self.check_close_intent()?;
         let next = match command {
             AdminCommand::Pause => {

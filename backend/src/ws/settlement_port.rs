@@ -4,10 +4,26 @@ use crate::engine::outcome::{OutcomeIdentity, PendingOutcome};
 use tokio::sync::oneshot;
 
 /// Immutable card-free work delivered only to the actor's startup owner.
+/// Each request permits exactly one terminal report.
+///
+/// ```compile_fail,E0382
+/// use openholdem_backend::ws::settlement_port::SettlementRequest;
+/// fn report_twice(request: SettlementRequest) {
+///     let identity = request.outcome().identity();
+///     let _delivered = request.fail();
+///     let _duplicate = request.acknowledge(identity);
+/// }
+/// ```
 #[derive(Debug)]
 pub struct SettlementRequest {
     pub(super) outcome: PendingOutcome,
-    pub(super) reply: oneshot::Sender<OutcomeIdentity>,
+    pub(super) reply: oneshot::Sender<SettlementReceipt>,
+}
+
+#[derive(Debug)]
+pub(super) enum SettlementReceipt {
+    Succeeded(OutcomeIdentity),
+    Failed,
 }
 
 impl SettlementRequest {
@@ -22,6 +38,16 @@ impl SettlementRequest {
     /// leaves the hand settling; retry policy belongs to the persistence integration.
     #[must_use]
     pub fn acknowledge(self, identity: OutcomeIdentity) -> bool {
-        self.reply.send(identity).is_ok()
+        self.reply
+            .send(SettlementReceipt::Succeeded(identity))
+            .is_ok()
+    }
+
+    /// Reports explicit terminal failure, allowing authorized manual identical retry.
+    /// The attempt must no longer own active persistence work. A true return means
+    /// delivery only, not actor processing; dropping a request is not failure.
+    #[must_use]
+    pub fn fail(self) -> bool {
+        self.reply.send(SettlementReceipt::Failed).is_ok()
     }
 }

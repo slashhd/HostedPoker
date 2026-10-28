@@ -20,7 +20,6 @@ use crate::{
     engine::{
         ids::{HandId, TurnId},
         money::Revision,
-        outcome::{OutcomeIdentity, PayloadHash},
         traits::GameEngine,
     },
 };
@@ -40,9 +39,16 @@ mod close_tests;
 mod departure_tests;
 #[path = "actor_settings_tests.rs"]
 mod settings_tests;
+#[path = "actor_settlement_edges_tests.rs"]
+mod settlement_edges_tests;
+#[path = "actor_settlement_retry_tests.rs"]
+mod settlement_retry_tests;
+#[path = "actor_settlement_tests.rs"]
+mod settlement_tests;
 
 pub(super) struct Fixture {
     actor: RoomActor<fake::FakeGame>,
+    settlements: tokio::sync::mpsc::Receiver<super::settlement_port::SettlementRequest>,
     pub(super) member: super::RoomHandle,
     runtime: AuthRuntime,
     database: Database,
@@ -113,11 +119,12 @@ impl Fixture {
             .await?
             .handle;
         drop(registry);
-        let (actor, handle, _) =
+        let (actor, handle, settlements) =
             RoomActor::attach(&member, fake::FakeGame::new, Arc::new(TokioClock))?;
         Ok((
             Self {
                 actor,
+                settlements,
                 member,
                 runtime,
                 database,
@@ -206,47 +213,27 @@ async fn repeated_and_old_storage_receipts_cannot_commit_another_hand() -> TestR
     let mut fixture = Fixture::new().await?;
     fixture.start()?;
     let turn = fixture.actor.turn.ok_or(ActorError::Stale)?;
-    let (reply, mut receiver) = oneshot::channel();
-    fixture.actor.dispatch(Message::Action {
-        session: fixture.member.session.clone(),
-        context: super::commands::ActionContext {
-            room: fixture.member.identity(),
-            revision: fixture.actor.revision,
-            hand: turn.hand,
-            turn: turn.id,
-        },
-        action: fake::Action::Finish {},
-        reply,
-    })?;
-    receiver.try_recv()??;
-    let identity = fixture
-        .actor
-        .engine
-        .pending_outcome()
-        .ok_or(ActorError::Invariant)?
-        .identity();
-    let wrong = OutcomeIdentity::new(identity.hand_id(), PayloadHash::from_bytes([0; 32]));
-    fixture.actor.system(SystemCommand::Storage {
-        expected: identity,
-        received: wrong,
-    })?;
-    assert!(fixture.actor.engine.pending_outcome().is_some());
-    fixture.actor.system(SystemCommand::Storage {
-        expected: identity,
-        received: identity,
-    })?;
+    fixture.finish()?;
+    let request = fixture.settlements.try_recv()?;
+    let identity = request.outcome().identity();
+    let pending_revision = fixture.actor.revision;
+    assert!(request.acknowledge(identity));
+    fixture.drive_settlement().await?;
     let committed = fixture.actor.revision;
-    fixture.actor.system(SystemCommand::Storage {
-        expected: identity,
-        received: identity,
-    })?;
+    assert_eq!(committed, pending_revision.checked_next()?);
+    assert!(fixture.actor.engine.pending_outcome().is_none());
+    assert!(
+        fixture
+            .actor
+            .snapshot(&fixture.member.session)?
+            .view
+            .committed
+    );
+    fixture.drive_settlement().await?;
     assert_eq!(fixture.actor.revision, committed);
     fixture.start()?;
     let next = fixture.actor.turn;
-    fixture.actor.system(SystemCommand::Storage {
-        expected: identity,
-        received: identity,
-    })?;
+    fixture.drive_settlement().await?;
     fixture.actor.system(SystemCommand::Timeout(turn))?;
     assert_eq!(fixture.actor.turn, next);
     assert_eq!(fixture.actor.revision, committed.checked_next()?);

@@ -77,6 +77,11 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             },
         )?;
         wire.phase = phase;
+        if let Some(identity) = self.settlement.failed() {
+            wire.settlement = crate::protocol::dto::views::SettlementStatus::Failed {
+                hand_id: identity.hand_id().into(),
+            };
+        }
         Ok(wire)
     }
 

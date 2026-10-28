@@ -11,7 +11,6 @@ use crate::{
         errors::EngineError,
         ids::{HandId, PlayerId, TurnId},
         money::Revision,
-        outcome::OutcomeIdentity,
     },
 };
 use tokio::{sync::oneshot, time::Instant};
@@ -141,8 +140,4 @@ pub(super) enum Message<Engine: RoomGame> {
 #[derive(Clone, Copy)]
 pub(super) enum SystemCommand {
     Timeout(Turn),
-    Storage {
-        expected: OutcomeIdentity,
-        received: OutcomeIdentity,
-    },
 }

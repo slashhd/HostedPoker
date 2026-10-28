@@ -82,21 +82,41 @@ async fn pending_intent_rejects_controls_and_preserves_wrong_receipt_outcome() -
         reply,
     })?;
     assert!(matches!(receiver.await?, Err(ActorError::Closed)));
-    fixture.actor.system(SystemCommand::Storage {
-        expected: pending.identity(),
-        received: OutcomeIdentity::new(
-            pending.identity().hand_id(),
-            PayloadHash::from_bytes([0; 32]),
-        ),
-    })?;
+    let request = fixture.settlements.try_recv()?;
+    assert!(request.acknowledge(OutcomeIdentity::new(
+        pending.identity().hand_id(),
+        PayloadHash::from_bytes([0; 32]),
+    )));
+    fixture.drive_settlement().await?;
     assert!(!fixture.actor.finalize_close()?);
     assert_eq!(fixture.actor.revision, revision);
     assert_eq!(fixture.actor.engine.pending_outcome(), Some(&pending));
     assert!(fixture.actor.snapshot(&session)?.settling);
-    fixture.actor.system(SystemCommand::Storage {
-        expected: pending.identity(),
-        received: pending.identity(),
-    })?;
+    fixture.close().await
+}
+
+#[tokio::test]
+async fn pending_intent_finalizes_only_after_its_exact_owned_receipt() -> TestResult {
+    let mut fixture = Fixture::new().await?;
+    fixture.start()?;
+    fixture.actor.request_close(&fixture.member.session, None)?;
+    assert!(!fixture.actor.finalize_close()?);
+    fixture.finish()?;
+    let request = fixture.settlements.try_recv()?;
+    let identity = request.outcome().identity();
+    let revision = fixture.actor.revision;
+    assert!(!fixture.actor.finalize_close()?);
+    assert!(request.acknowledge(identity));
+    fixture.drive_settlement().await?;
+    fixture.drive_settlement().await?;
+    assert!(fixture.actor.engine.pending_outcome().is_none());
+    assert!(
+        fixture
+            .actor
+            .snapshot(&fixture.member.session)?
+            .view
+            .committed
+    );
     assert!(fixture.actor.finalize_close()?);
     assert_eq!(fixture.actor.revision, revision.checked_next()?);
     assert!(fixture.actor.members.is_empty());
@@ -113,21 +133,12 @@ async fn commit_revision_overflow_is_fatal_without_terminal_or_awards() -> TestR
     fixture
         .actor
         .request_close(&session, Some(Arc::downgrade(&sink)))?;
-    fixture
-        .actor
-        .engine
-        .apply_action(session.principal().player_id(), fake::Action::Finish {})?;
-    let identity = fixture
-        .actor
-        .engine
-        .pending_outcome()
-        .ok_or("outcome")?
-        .identity();
+    fixture.finish()?;
+    let request = fixture.settlements.try_recv()?;
+    let identity = request.outcome().identity();
     fixture.actor.revision = Revision::new(u64::MAX);
-    let result = fixture.actor.system(SystemCommand::Storage {
-        expected: identity,
-        received: identity,
-    });
+    assert!(request.acknowledge(identity));
+    let result = fixture.drive_settlement().await;
     assert!(matches!(result, Err(ActorError::Invariant)));
     assert!(fixture.actor.engine.pending_outcome().is_some());
     let room = Arc::clone(&fixture.actor.room);
@@ -175,6 +186,7 @@ async fn only_completed_close_survives_actor_drop() -> TestResult {
     let room = Arc::clone(&fixture.actor.room);
     let Fixture {
         actor,
+        settlements: _,
         member: _,
         mut runtime,
         database,

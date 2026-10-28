@@ -177,6 +177,7 @@ async fn post_release_projection_failure_is_actor_fatal_and_has_no_accepted_rece
     drop(request);
     let Fixture {
         actor,
+        settlements: _,
         member,
         mut runtime,
         database,
