@@ -192,3 +192,49 @@ and drain the owner on shutdown. Source-IP budgets use the transport peer,
 never forwarding headers. Explicit local HTTP startup must display
 `RequestPolicy::warning()`; public HTTPS uses the Secure `__Host-openholdem`
 cookie. The router does not infer transport mode from request headers.
+
+## Production Wire Settings
+
+Compose `ws::handler::WsState::with_rooms(rooms.clone(), policy)` with the same
+`RoomService` supplied to the HTTP mutation router. It derives authentication
+and registry from that service. `WsState::new(auth, registry, policy)` remains a
+raw/generic-actor transport constructor: its `update_settings` is explicitly
+unsupported (`ILLEGAL_ACTION`). No client supplies a typed native actor handle.
+The native `RoomService::update_settings(actor, member, settings)` API is unchanged.
+
+Production `update_settings` shares HTTP's checked settings conversion. Numeric
+mode requires disabled visuals; custom mode preserves exact counts and fixed
+buy-in bounds. The current sole administrator may replace settings only before
+the first hand, without another seated player. These guards and current session,
+membership and administrator authority are checked again by the actor after
+preparation. A prepared error never overrides a newer authorization failure.
+
+Successful nonblocking `BeginWireSettings` enqueue admits the logical command;
+it is not an Accepted result. There is one in-flight wire settings slot per room
+and a shared fail-fast 128-job budget. Custom preparation uses bounded,
+runtime-owned native CPU threads and the existing single-worker solver/cache
+pool. Actor and socket read loops do not await solver work. The actor owns one
+borrowed completion receiver and publishes exactly one correlated result:
+Accepted at the revision returned by atomic replacement, or Rejected at its
+current serialized revision. Pre-admission failures retain ordinary typed Error
+responses without inventing a room revision. An update does not subscribe its
+requester to room snapshots or terminal notifications.
+
+If Close overtakes admitted preparation on a healthy socket before the first
+hand, the order is Close Accepted(N+1), the original settings command's Rejected
+with `ROOM_UNAVAILABLE` at N+1, then RoomClosed(N+1). This does not wait for the
+solver. Deferred close rejects settings at its actual current revision, not a
+predicted later settlement/terminal revision. Queued Begin registrations are
+drained before terminal publication. The worker owns only a one-shot sender;
+late candidates are discarded and cannot reply, mutate a room or close a newer
+socket binding.
+
+Transport disconnect after admission does not cancel an already enqueued logical
+command when its session remains valid. A reconnect reads the authoritative
+outcome, not a replay queue. Revocation/expiry before final execution prevents
+mutation and protected delivery. Runtime shutdown/Drop first closes admission,
+cancels gates and matching pending deliveries, and aborts actors. It then joins
+every owned CPU thread outside the ownership lock. Startup-owner shutdown/Drop
+may synchronously wait for finite CPU work; normal Close/read processing does
+not. Room/global permits remain held until the actual actor/worker work ends.
+This is not durable settlement draining or a DB durability guarantee.
