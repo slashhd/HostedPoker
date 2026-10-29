@@ -19,17 +19,33 @@ use axum::{
 pub struct WsState {
     pub(super) auth: AuthService,
     pub(super) registry: RoomRegistry,
+    pub(super) rooms: Option<super::runtime::RoomService>,
     policy: RequestPolicy,
     budgets: Budgets,
 }
 
 impl WsState {
-    /// Uses the same authentication owner and registry as HTTP admission.
+    /// Raw/generic-actor transport without production settings preparation.
+    /// `UpdateSettings` is unsupported; use `with_rooms` for production rooms.
     #[must_use]
     pub fn new(auth: AuthService, registry: RoomRegistry, policy: RequestPolicy) -> Self {
         Self {
             auth,
             registry,
+            rooms: None,
+            policy,
+            budgets: Budgets::default(),
+        }
+    }
+
+    /// Derives authentication and registry from the HTTP room service itself.
+    #[must_use]
+    pub fn with_rooms(rooms: super::runtime::RoomService, policy: RequestPolicy) -> Self {
+        let registry = rooms.transport_registry();
+        Self {
+            auth: registry.auth.clone(),
+            registry,
+            rooms: Some(rooms),
             policy,
             budgets: Budgets::default(),
         }

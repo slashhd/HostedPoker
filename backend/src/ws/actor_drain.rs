@@ -15,6 +15,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         self.inbox.close();
         while let Ok(message) = self.inbox.try_recv() {
             match message {
+                Message::BeginWireSettings(request) => self.reject_wire_registration(request),
                 Message::Close(_, reply)
                 | Message::Start(_, reply)
                 | Message::Admin { reply, .. }

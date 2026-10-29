@@ -38,12 +38,9 @@ async fn main() -> Result {
     let (rooms, mut owner, app) = {
         let registry = RoomRegistry::new(database.clone(), auth.clone());
         let (rooms, owner) = RoomRuntime::start(registry.clone());
-        let ws =
-            openholdem_backend::ws::handler::router(openholdem_backend::ws::handler::WsState::new(
-                auth.clone(),
-                registry.clone(),
-                policy.clone(),
-            ));
+        let ws = openholdem_backend::ws::handler::router(
+            openholdem_backend::ws::handler::WsState::with_rooms(rooms.clone(), policy.clone()),
+        );
         let state = ApiState::new(registry.clone(), policy);
         drop(registry);
         let app = api::router(state.clone())

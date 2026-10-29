@@ -37,11 +37,7 @@ async fn main() -> Result {
         let address = listener.local_addr()?;
         let policy = RequestPolicy::new("https://poker.example", TransportSecurity::Https)?;
         let app = api::router(ApiState::new(fixture.registry.clone(), policy.clone())).merge(
-            handler::router(WsState::new(
-                fixture.auth.clone(),
-                fixture.registry.clone(),
-                policy,
-            )),
+            handler::router(WsState::with_rooms(fixture.rooms.clone(), policy)),
         );
         server = Some(tokio::spawn(async move {
             axum::serve(
@@ -94,7 +90,7 @@ async fn main() -> Result {
     require(server_joined && auth_stopped, "owned teardown")?;
     result??;
     println!(
-        "production RoomService: authenticated room WS and HTTP GET rooms agree; exact custom grant then numeric custom matching lease, fixed bounds/default admission/rejoin and denied edit verified; native mutation only, wire UpdateSettings disabled"
+        "production RoomService: authenticated room WS and HTTP GET rooms agree; exact custom grant then numeric custom matching lease, fixed bounds/default admission/rejoin and denied edit verified; native mutation assertions retained with production wire composition"
     );
     Ok(())
 }

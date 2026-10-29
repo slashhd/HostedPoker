@@ -39,6 +39,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn finalize_close(&mut self) -> Result<bool, ActorError> {
+        if self.close_intent.is_some() {
+            self.reject_wire_settings();
+        }
         let Some(intent) = &self.close_intent else {
             return Ok(false);
         };

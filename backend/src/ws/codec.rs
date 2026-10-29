@@ -2,7 +2,7 @@ use super::{
     RoomIdentity,
     commands::{ActionContext, ActorError},
     delivery::Delivery,
-    registry::RoomRegistry,
+    handler::WsState,
     transport::{Operation, WireRequest},
 };
 use crate::protocol::{
@@ -27,7 +27,7 @@ pub(super) const fn actor_error(error: &ActorError) -> ProtocolError {
 
 pub(super) fn dispatch(
     message: ClientMessage,
-    registry: &RoomRegistry,
+    state: &WsState,
     delivery: &Arc<Delivery>,
 ) -> Result<(), ProtocolError> {
     let (command, room_id, incarnation_id, operation) = match message {
@@ -95,19 +95,60 @@ pub(super) fn dispatch(
         }
         ClientMessage::Hello { .. } => return Err(ProtocolError::InvalidMessage {}),
         ClientMessage::SubscribeLobby { command_id, .. } => {
-            registry.subscribe_lobby(command_id, delivery);
+            state.registry.subscribe_lobby(command_id, delivery);
             return Ok(());
+        }
+        ClientMessage::UpdateSettings {
+            command_id,
+            room_id,
+            incarnation_id,
+            settings,
+            ..
+        } => {
+            let rooms = state
+                .rooms
+                .as_ref()
+                .ok_or(ProtocolError::IllegalAction {})?;
+            return rooms.wire_settings(
+                delivery,
+                super::runtime::settings_lookup::WireSettingsIntent {
+                    command: command_id,
+                    room: identity(room_id, incarnation_id),
+                    settings,
+                },
+            );
         }
         ClientMessage::SetSitOut { .. }
         | ClientMessage::LeaveRoom { .. }
-        | ClientMessage::Rebuy { .. }
-        | ClientMessage::UpdateSettings { .. } => return Err(ProtocolError::IllegalAction {}),
+        | ClientMessage::Rebuy { .. } => return Err(ProtocolError::IllegalAction {}),
     };
-    let identity = RoomIdentity {
-        room_id: room_id.0,
-        incarnation_id: incarnation_id.0,
-    };
-    let member = registry.member(&delivery.session, identity)?;
+    let room = identity(room_id, incarnation_id);
+    submit(state, delivery, (command, room, operation))
+}
+
+const fn identity(
+    room: crate::protocol::dto::scalars::RoomId,
+    incarnation: crate::protocol::dto::scalars::IncarnationId,
+) -> RoomIdentity {
+    RoomIdentity {
+        room_id: room.0,
+        incarnation_id: incarnation.0,
+    }
+}
+
+type RoomCommand = (
+    crate::protocol::dto::scalars::CommandId,
+    RoomIdentity,
+    Operation<crate::protocol::dto::PlayerAction>,
+);
+
+fn submit(
+    state: &WsState,
+    delivery: &Arc<Delivery>,
+    routed: RoomCommand,
+) -> Result<(), ProtocolError> {
+    let (command, identity, operation) = routed;
+    let member = state.registry.member(&delivery.session, identity)?;
     let port = running_transport(&member)?;
     if !delivery.bind(member) {
         return Err(ProtocolError::Forbidden {});

@@ -4,8 +4,24 @@
 mod failure_tests;
 mod ownership;
 mod settings;
+mod settings_jobs;
+#[cfg(test)]
+mod settings_jobs_tests;
+pub(crate) mod settings_lookup;
+#[cfg(test)]
+pub(super) mod settings_test_probe;
 #[cfg(test)]
 mod settings_tests;
+#[cfg(test)]
+mod settings_wire_fixture;
+#[cfg(test)]
+mod settings_wire_lifetime;
+#[cfg(test)]
+mod settings_wire_races;
+#[cfg(test)]
+mod settings_wire_tests;
+mod settings_work;
+mod shutdown;
 
 use super::{
     Admission,
@@ -69,6 +85,16 @@ pub struct RoomRuntime {
 }
 
 impl RoomRuntime {
+    #[cfg(test)]
+    fn with_settings_probe(
+        registry: RoomRegistry,
+        probe: Arc<settings_test_probe::Probe>,
+    ) -> Result<(RoomService, Self), RuntimeError> {
+        let (service, owner) = Self::start(registry);
+        owner.lock()?.probe = Some(probe);
+        Ok((service, owner))
+    }
+
     /// Uses the application's existing registry, database and authentication fence.
     #[must_use]
     pub fn start(registry: RoomRegistry) -> (RoomService, Self) {
@@ -100,64 +126,16 @@ impl RoomRuntime {
         Ok(None)
     }
 
-    /// Stops owned actors and returns unacknowledged immutable settlement work.
-    /// This is not durable draining: task22 must persist work before acknowledging it.
-    /// # Errors
-    /// Reports actor failures, task panics or poisoned ownership state after stopping tasks.
-    /// # Cancel Safety
-    /// Cancellation leaves tasks aborted and all receivers retained by this owner.
-    pub async fn shutdown(&mut self) -> Result<Vec<SettlementRequest>, RuntimeError> {
-        self.slots.close();
-        self.lock()?.tasks.abort_all();
-        let mut failure = None;
-        while let Some(result) = std::future::poll_fn(|context| {
-            self.state.lock().map_or_else(
-                |_| std::task::Poll::Ready(None),
-                |mut state| state.tasks.poll_join_next(context),
-            )
-        })
-        .await
-        {
-            match result {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => failure = Some(RuntimeError::Actor(error)),
-                Err(error) if error.is_cancelled() => {}
-                Err(error) => failure = Some(RuntimeError::Task(error)),
-            }
-        }
-        let mut state = self.lock()?;
-        if let Some(error) = failure {
-            return Err(error);
-        }
-        let mut pending = Vec::new();
-        for entry in &mut state.entries {
-            while let Ok(request) = entry.settlements.try_recv() {
-                pending.push(request);
-            }
-        }
-        state.entries.clear();
-        Ok(pending)
-    }
-
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, State>, RuntimeError> {
         self.state.lock().map_err(|_| RuntimeError::Stopped)
     }
 }
 
-impl Drop for RoomRuntime {
-    fn drop(&mut self) {
-        self.slots.close();
-        let mut state = match self.state.lock() {
-            Ok(state) => state,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        state.tasks.abort_all();
-        state.entries.clear();
-        drop(state);
-    }
-}
-
 impl RoomService {
+    pub(super) fn transport_registry(&self) -> RoomRegistry {
+        self.registry.clone()
+    }
+
     /// Prepares custom tables off-runtime, then publishes and attaches without another await.
     /// # Errors
     /// Refuses stopped/full ownership, invalid admission, solver saturation and engine errors.
@@ -196,12 +174,18 @@ impl RoomService {
             return Err(RuntimeError::Full);
         }
         let task_retirement = Retirement::new(self.registry.clone(), &admission.handle);
+        #[cfg(test)]
+        {
+            actor.settings_probe = state.probe.clone();
+        }
         let abort = state.tasks.spawn(async move {
             let _retirement = task_retirement;
             actor.run().await
         });
         state.entries.push(Entry {
-            _retirement: retirement,
+            actor: handle.clone(),
+            settings_slot: Arc::new(Semaphore::new(1)),
+            retirement,
             abort,
             settlements,
             _permit: permit,

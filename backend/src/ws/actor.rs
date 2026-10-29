@@ -32,6 +32,8 @@ pub(super) struct ActorMember {
 /// Owned actor task. Run it under the application's task supervisor.
 /// Dropping it closes the room and releases its retained auth reservations.
 pub struct RoomActor<Engine: RoomGame> {
+    #[cfg(test)]
+    pub(super) settings_probe: Option<Arc<super::runtime::settings_test_probe::Probe>>,
     pub(super) room: Arc<Room>,
     pub(super) engine: Engine,
     pub(super) settings: RoomSettings,
@@ -49,6 +51,7 @@ pub struct RoomActor<Engine: RoomGame> {
     pub(super) inbox: mpsc::Receiver<Message<Engine>>,
     pub(super) settlements: mpsc::Sender<SettlementRequest>,
     pub(super) settlement: super::actor_settlement::SettlementTracker,
+    pub(super) wire_settings: super::wire_settings::WireSettingsPending<Engine>,
     pub(super) projector: Option<super::transport::Projector<Engine::View>>,
     pub(super) decoder: Option<super::transport::Decoder<Engine>>,
     pub(super) subscribers: Vec<std::sync::Weak<super::delivery::Delivery>>,
@@ -130,6 +133,8 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
         };
         Ok((
             Self {
+                #[cfg(test)]
+                settings_probe: None,
                 room: Arc::clone(&owner.room),
                 engine,
                 settings,
@@ -161,6 +166,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 inbox,
                 settlements,
                 settlement: super::actor_settlement::SettlementTracker::Idle,
+                wire_settings: super::wire_settings::WireSettingsPending::Idle,
                 projector: None,
                 decoder: None,
                 subscribers: Vec::new(),
@@ -174,6 +180,10 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
     /// # Errors
     /// Stops on a trusted engine/clock/publication invariant failure.
     pub async fn run(mut self) -> Result<(), ActorError> {
+        #[cfg(test)]
+        if let Some(probe) = &self.settings_probe {
+            probe.before_inbox().await;
+        }
         loop {
             let turn = self.turn;
             let had_close_intent = self.close_intent.is_some();
@@ -189,6 +199,17 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 completion = self.settlement.wait() => {
                     self.complete_settlement(completion)?;
                 },
+                completion = self.wire_settings.wait() => {
+                    #[cfg(test)]
+                    if let super::wire_settings::WireSettingsPending::InFlight(request) = &self.wire_settings
+                        && let Some(probe) = &request.lease.probe {
+                        probe.before_completion().await;
+                    }
+                    self.complete_wire_settings(completion)?;
+                },
+            }
+            if !had_close_intent && self.close_intent.is_some() {
+                self.reject_wire_settings();
             }
             if self.finalize_close()? {
                 return Ok(());

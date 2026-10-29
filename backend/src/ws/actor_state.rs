@@ -26,6 +26,7 @@ pub(super) struct Transition {
 impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn dispatch(&mut self, message: Message<Engine>) -> Result<(), ActorError> {
         match message {
+            Message::BeginWireSettings(request) => self.begin_wire_settings(request),
             Message::Close(session, reply) => {
                 drop(reply.send(self.request_close(&session, None)));
             }

@@ -104,6 +104,7 @@ pub struct DepartureReceipt {
 }
 
 pub(super) enum Message<Engine: RoomGame> {
+    BeginWireSettings(super::wire_settings::BeginWireSettings<Engine>),
     Close(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
     Depart {
         session: SessionLease,

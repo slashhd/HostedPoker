@@ -74,7 +74,45 @@ impl Delivery {
         if pending.queue.try_push(message).is_err() {
             self.close();
         }
+        drop(pending);
         self.ready.notify_one();
+    }
+
+    pub fn settings_result(&self, identity: RoomIdentity, message: &ServerMessage) {
+        let mut pending = match self.pending.lock() {
+            Ok(pending) => pending,
+            Err(poisoned) => {
+                if poisoned.into_inner().binding.matches(identity) {
+                    self.close();
+                }
+                return;
+            }
+        };
+        if !pending.binding.matches(identity) {
+            return;
+        }
+        if !self.is_open()
+            || !matches!(pending.binding, Binding::Active(_))
+            || !matches!(pending.binding.authority(), Authority::Live)
+        {
+            self.close();
+            return;
+        }
+        if pending.queue.try_push(message).is_err() {
+            self.close();
+        }
+        drop(pending);
+        self.ready.notify_one();
+    }
+
+    pub fn close_settings_binding(&self, identity: RoomIdentity) {
+        let pending = match self.pending.lock() {
+            Ok(pending) => pending,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if pending.binding.matches(identity) {
+            self.close();
+        }
     }
 
     pub fn pop(&self) -> Option<String> {

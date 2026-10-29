@@ -51,14 +51,26 @@ impl Drop for Retirement {
 
 #[derive(Debug)]
 pub(super) struct Entry {
-    pub _retirement: Retirement,
+    pub actor: crate::ws::mailbox::ActorHandle<crate::ws::nlhe::NlheGame>,
+    pub settings_slot: std::sync::Arc<tokio::sync::Semaphore>,
+    pub retirement: Retirement,
     pub abort: AbortHandle,
     pub settlements: mpsc::Receiver<SettlementRequest>,
     pub _permit: OwnedSemaphorePermit,
 }
 
+impl Entry {
+    pub fn matches(&self, member: &RoomHandle) -> bool {
+        self.retirement.room.identity == member.identity()
+            && std::sync::Arc::ptr_eq(&self.retirement.room, &member.room)
+    }
+}
+
 #[derive(Debug, Default)]
 pub(super) struct State {
+    #[cfg(test)]
+    pub probe: Option<std::sync::Arc<super::settings_test_probe::Probe>>,
+    pub settings_jobs: Vec<super::settings_jobs::SettingsJob>,
     pub tasks: JoinSet<Result<(), ActorError>>,
     pub entries: Vec<Entry>,
 }

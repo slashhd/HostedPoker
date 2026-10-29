@@ -46,9 +46,8 @@ impl Http {
                     rooms.clone(),
                 ))
                 .merge(openholdem_backend::ws::handler::router(
-                    openholdem_backend::ws::handler::WsState::new(
-                        fixture.service.clone(),
-                        fixture.registry.clone(),
+                    openholdem_backend::ws::handler::WsState::with_rooms(
+                        rooms.clone(),
                         RequestPolicy::new("https://poker.example", TransportSecurity::Https)?,
                     ),
                 ))

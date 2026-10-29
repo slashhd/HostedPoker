@@ -95,8 +95,7 @@ async fn read(
                     if !matches!(message, ClientMessage::Hello { .. }) {
                         activity.send_replace(());
                     }
-                    if let Err(error) = codec::dispatch(message, &accepted.state.registry, delivery)
-                    {
+                    if let Err(error) = codec::dispatch(message, &accepted.state, delivery) {
                         codec::error(delivery, error);
                     }
                 }

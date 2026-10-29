@@ -45,6 +45,8 @@ mod settlement_edges_tests;
 mod settlement_retry_tests;
 #[path = "actor_settlement_tests.rs"]
 mod settlement_tests;
+#[path = "actor_wire_settings_tests.rs"]
+mod wire_settings_tests;
 
 pub(super) struct Fixture {
     actor: RoomActor<fake::FakeGame>,

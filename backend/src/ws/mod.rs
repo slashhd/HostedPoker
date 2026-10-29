@@ -11,6 +11,7 @@ mod actor_state;
 #[cfg(test)]
 mod actor_tests;
 mod actor_transport;
+mod actor_wire_settings;
 mod admin;
 pub mod admission;
 pub mod clock;
@@ -29,6 +30,7 @@ mod lobby_live;
 pub mod lobby_parts;
 pub mod mailbox;
 mod mailbox_settings;
+mod mailbox_wire_settings;
 pub mod nlhe;
 pub mod nlhe_transport;
 pub mod outbound;
@@ -38,9 +40,11 @@ mod presence;
 pub mod registry;
 pub mod runtime;
 pub mod settings;
+pub(crate) mod settings_input;
 pub mod settlement_port;
 mod socket_budget;
 pub mod transport;
+mod wire_settings;
 
 pub use handle::{Admission, RoomHandle, RoomIdentity, SeatView};
 pub use prepared_settings::PreparedSettings;

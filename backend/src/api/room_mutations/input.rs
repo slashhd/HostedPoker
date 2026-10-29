@@ -1,17 +1,10 @@
 use crate::{
     api::error::ApiError,
     auth::Password,
-    engine::chips::BuyInBounds,
-    protocol::{
-        dto::{
-            rest::RestRequest,
-            settings::{ChipMode, TurnTimer},
-        },
-        errors::ProtocolError,
-    },
+    protocol::{dto::rest::RestRequest, errors::ProtocolError},
     ws::{
         admission::CreateRoom,
-        settings::{RoomSettings, RoomSettingsInput},
+        settings_input::{self, SettingsInputError},
     },
 };
 use axum::http::StatusCode;
@@ -38,45 +31,15 @@ pub(super) fn creation(request: RestRequest) -> Result<CreateRoom, ApiError> {
         }
     };
     let password = password(secret)?;
-    let custom = match settings.chip_mode {
-        ChipMode::Numeric {} => {
-            if settings.visuals_enabled {
-                return Err(ApiError(
-                    StatusCode::BAD_REQUEST,
-                    ProtocolError::InvalidSettings {},
-                ));
-            }
-            None
-        }
-        ChipMode::Automatic {} => None,
-        ChipMode::Custom { starting_inventory } => Some(
-            starting_inventory
-                .into_iter()
-                .map(|chip| (chip.denomination.0.value(), u32::from(chip.count)))
-                .collect(),
-        ),
-    };
-    let timer_seconds = match settings.timer {
-        TurnTimer::Seconds15 {} => 15,
-        TurnTimer::Seconds30 {} => 30,
-        TurnTimer::Seconds60 {} => 60,
-    };
     Ok(CreateRoom {
-        settings: RoomSettings::parse(RoomSettingsInput {
-            name: settings.name,
-            seats: u32::from(settings.seats),
-            bounds: BuyInBounds {
-                small_blind: settings.small_blind.0,
-                big_blind: settings.big_blind.0,
-                minimum: settings.min_buy_in.0,
-                starting: settings.starting_stack.0,
-                maximum: settings.max_buy_in.0,
-            },
-            timer_seconds,
-            visuals: settings.visuals_enabled,
-            custom,
-        })
-        .map_err(crate::ws::admission::AdmissionError::from)?,
+        settings: settings_input::convert(settings).map_err(|error| match error {
+            SettingsInputError::NumericVisuals => {
+                ApiError(StatusCode::BAD_REQUEST, ProtocolError::InvalidSettings {})
+            }
+            SettingsInputError::Settings(error) => {
+                crate::ws::admission::AdmissionError::from(error).into()
+            }
+        })?,
         password,
     })
 }
