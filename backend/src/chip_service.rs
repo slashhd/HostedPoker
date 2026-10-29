@@ -14,6 +14,36 @@ use tokio::sync::Semaphore;
 static WORKER: Semaphore = Semaphore::const_new(1);
 static CACHE: OnceLock<Mutex<SolverCache>> = OnceLock::new();
 
+pub(crate) struct SolverWork {
+    _permit: tokio::sync::SemaphorePermit<'static>,
+    cache: &'static OnceLock<Mutex<SolverCache>>,
+}
+
+impl SolverWork {
+    pub(crate) fn acquire() -> Result<Self, ChipServiceError> {
+        Ok(Self {
+            _permit: WORKER.try_acquire().map_err(|_| ChipServiceError::Busy)?,
+            cache: &CACHE,
+        })
+    }
+
+    pub(crate) fn prepare(
+        &self,
+        denominations: &Denominations,
+    ) -> Result<CustomSolverLease, ChipServiceError> {
+        let cap = CirculatingCap::new(MAX_ROOM_CIRCULATING_VALUE)?;
+        let cache = self.cache.get_or_init(|| Mutex::new(SolverCache::new(cap)));
+        cache
+            .lock()
+            .map_err(|_| ChipServiceError::Poisoned)?
+            .lease(denominations)
+            .map_err(|error| match error {
+                SolverPoolError::Busy => ChipServiceError::Busy,
+                SolverPoolError::Chip(error) => ChipServiceError::Chip(error),
+            })
+    }
+}
+
 /// Scheduling failures remain outside the synchronous engine error contract.
 #[derive(Debug, Error)]
 pub enum ChipServiceError {
@@ -74,20 +104,12 @@ where
     ResultValue: Send + 'static,
     Operation: FnOnce(CustomSolverLease) -> Result<ResultValue, ChipServiceError> + Send + 'static,
 {
-    let permit = WORKER.try_acquire().map_err(|_| ChipServiceError::Busy)?;
+    let work = SolverWork::acquire()?;
     tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        let cap = CirculatingCap::new(MAX_ROOM_CIRCULATING_VALUE)?;
-        let cache = CACHE.get_or_init(|| Mutex::new(SolverCache::new(cap)));
-        let lease = cache
-            .lock()
-            .map_err(|_| ChipServiceError::Poisoned)?
-            .lease(&denominations)
-            .map_err(|error| match error {
-                SolverPoolError::Busy => ChipServiceError::Busy,
-                SolverPoolError::Chip(error) => ChipServiceError::Chip(error),
-            })?;
-        operation(lease)
+        let lease = work.prepare(&denominations)?;
+        let result = operation(lease);
+        drop(work);
+        result
     })
     .await?
 }
