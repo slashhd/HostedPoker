@@ -11,4 +11,6 @@ frontend/dist/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
-.omo/evidence/
+# Local planning and browser automation artifacts
+/.omo/
+/.playwright-mcp/
