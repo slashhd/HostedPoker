@@ -9,7 +9,7 @@ test("foundation React entry mounts without browser errors", async ({ page }) =>
 
   await page.goto("/");
 
-  await expect(page.getByRole("main")).toHaveText("OpenHoldem foundation");
+  await expect(page.getByRole("main").getByText("OpenHoldem", { exact: true })).toBeVisible();
   await expect(page.getByRole("main")).toHaveAttribute("data-protocol-version", "1");
   await expect(page).toHaveTitle("OpenHoldem");
   expect(errors).toEqual([]);

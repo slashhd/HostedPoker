@@ -1,0 +1,51 @@
+.poker .player-stats-nav {
+  min-inline-size: 9rem;
+}
+
+.player-stats {
+  max-inline-size: 56rem;
+  margin-inline: auto;
+}
+
+.player-stats h1 {
+  inline-size: fit-content;
+}
+
+.player-stats-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.player-stats-values {
+  margin: 0;
+}
+
+.player-stats-values > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  border-block-start: 1px solid var(--edge);
+  padding-block: 0.75rem;
+}
+
+.player-stats-values > div:last-child {
+  padding-block-end: 0;
+}
+
+.player-stats-values dt {
+  color: var(--muted);
+}
+
+.player-stats-values dd {
+  margin: 0;
+  margin-inline-start: auto;
+  text-align: end;
+  font-weight: 700;
+}
+
+.player-stats-status p:last-child {
+  margin-block-end: 0;
+}

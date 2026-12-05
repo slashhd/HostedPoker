@@ -1,0 +1,106 @@
+.room-settings-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.room-settings-form select {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  margin-block-end: 1rem;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.room-settings-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  column-gap: 0.75rem;
+}
+
+.room-settings-seconds {
+  grid-column: 1 / -1;
+}
+
+.room-settings-access {
+  border-block-start: 1px solid var(--edge);
+  padding-block-start: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+.room-settings-access .hint {
+  margin-block-end: 0;
+}
+
+.room-settings-custom {
+  margin-block: 0.75rem 1rem;
+}
+
+.room-settings-custom > p {
+  margin-block: 0.5rem;
+}
+
+.room-settings-chip-row {
+  border-block-start: 1px solid var(--edge);
+  padding-block: 0.75rem;
+}
+
+.room-settings-check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 2.75rem;
+  margin-block-end: 1rem;
+}
+
+.room-settings-check input {
+  accent-color: var(--action);
+  inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  margin: 0;
+}
+
+.room-settings-access .room-settings-check {
+  margin-block-end: 0.5rem;
+}
+
+.table-settings {
+  margin-block-start: 1.5rem;
+}
+
+.table-settings-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 0.75rem 1.5rem;
+  margin-block: 1rem 0;
+}
+
+.table-settings-values dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.table-settings-values dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.table-settings-values + .poker-muted {
+  margin: 0.75rem 0 0;
+}
+
+.table-settings-editor {
+  margin-block-start: 1.5rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--edge);
+  max-inline-size: 36rem;
+}
+
+.table-settings-editor > button {
+  margin-block-start: 0.75rem;
+}

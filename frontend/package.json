@@ -14,7 +14,8 @@
     "lint": "biome check . ../e2e ../biome.json",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ../e2e/tsconfig.json",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:access": "npm run build && playwright test --config playwright.access.config.ts"
   },
   "dependencies": {
     "ajv": "8.20.0",

@@ -1,0 +1,142 @@
+:root {
+  color-scheme: light dark;
+  --page: #f2f5f3;
+  --panel: #fff;
+  --text: #15271e;
+  --muted: #485a50;
+  --edge: #718178;
+  --action: #216449;
+  --action-ink: #fff;
+  --action-active: #164d36;
+  --error: #922522;
+  --radius: 0.5rem;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+  scrollbar-color: var(--edge) var(--page);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #101a16;
+    --panel: #192822;
+    --text: #edf5ef;
+    --muted: #b9c9bf;
+    --edge: #84998c;
+    --action: #a9dfbc;
+    --action-ink: #10231a;
+    --action-active: #c6efd3;
+    --error: #ffb9b3;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+}
+::selection {
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.access {
+  max-inline-size: 30rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem) 1rem;
+}
+.wordmark {
+  font-weight: 700;
+  margin-block-end: 1rem;
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  padding: clamp(1rem, 5vw, 2rem);
+}
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+p {
+  margin: 0 0 1rem;
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.error {
+  color: var(--error);
+}
+.identity {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  margin-block-end: 0.25rem;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-block-end: 0.25rem;
+}
+
+input,
+button {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+input {
+  margin-block-end: 1rem;
+  caret-color: var(--action);
+}
+input + .hint {
+  margin-block-start: -0.5rem;
+}
+button {
+  font-weight: 600;
+  cursor: pointer;
+}
+button:enabled:hover {
+  background: var(--page);
+}
+button:enabled:active {
+  color: var(--action);
+}
+button:disabled {
+  cursor: not-allowed;
+  background: var(--page);
+  color: var(--muted);
+}
+.primary:not(:disabled) {
+  background: var(--action);
+  color: var(--action-ink);
+}
+.primary:enabled:hover,
+.primary:enabled:active {
+  background: var(--action-active);
+  color: var(--action-ink);
+}
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.alternatives {
+  margin-block-start: 1.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.alternatives > .hint {
+  margin: 0;
+}

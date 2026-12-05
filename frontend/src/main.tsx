@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { configuration } from "./config";
+import { Access } from "./access";
+import "./access.css";
 
 const container = document.getElementById("root");
 if (container === null) {
@@ -9,6 +10,6 @@ if (container === null) {
 
 createRoot(container).render(
   <StrictMode>
-    <main data-protocol-version={configuration.protocolVersion}>OpenHoldem foundation</main>
+    <Access />
   </StrictMode>,
 );
