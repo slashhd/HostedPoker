@@ -1,0 +1,26 @@
+[Unit]
+Description=OpenHoldem poker server
+After=network.target
+
+[Service]
+User=openholdem
+Group=openholdem
+ExecStart=/opt/openholdem/openholdem --server
+EnvironmentFile=/etc/openholdem.env
+Environment=OPENHOLDEM_SOCKET=/run/openholdem/http.sock
+Environment=OPENHOLDEM_DB_PATH=/var/lib/openholdem/openholdem.sqlite
+RuntimeDirectory=openholdem
+RuntimeDirectoryMode=0750
+StateDirectory=openholdem
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/openholdem
+UMask=0007
+Restart=on-failure
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

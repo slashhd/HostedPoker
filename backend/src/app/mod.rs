@@ -1,11 +1,11 @@
-//! Local startup composition and ordered resource shutdown.
+//! Application startup and ordered resource shutdown.
 
 mod frontend;
+mod listener;
 
 use openholdem_backend::{
     api::{self, ApiState},
-    auth::{AuthError, AuthRuntime, Clock, RequestPolicy, SystemClock, TransportSecurity},
-    config::{Configuration, ConfigurationError},
+    auth::{AuthError, AuthRuntime, Clock, SystemClock},
     db::{Database, DatabaseError, persistence::PersistenceCoordinator},
     ws::{
         handler::{self, WsState},
@@ -13,16 +13,20 @@ use openholdem_backend::{
         runtime::{RoomRuntime, RuntimeError},
     },
 };
-use std::{env, future::IntoFuture, net::SocketAddr, path::PathBuf, sync::Arc};
+use std::{env, path::PathBuf, sync::Arc};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    #[error("usage: openholdem-backend --local (only loopback HTTP is supported)")]
+    #[error("usage: openholdem --local or openholdem --server (Unix reverse proxy)")]
     Usage,
     #[error("OPENHOLDEM_PORT must be a nonzero port from 1 to 65535")]
     Port,
-    #[error(transparent)]
-    Configuration(#[from] ConfigurationError),
+    #[cfg(unix)]
+    #[error("OPENHOLDEM_PUBLIC_ORIGIN must be set to the canonical HTTPS origin")]
+    Origin,
+    #[cfg(unix)]
+    #[error("OPENHOLDEM_SOCKET must be an absolute path in a private runtime directory")]
+    SocketPath,
     #[error("frontend files unavailable at {path}: {source}")]
     Frontend {
         path: PathBuf,
@@ -45,39 +49,13 @@ pub enum AppError {
     ShutdownTimeout(&'static str),
     #[error("shutdown failed: {0:?}")]
     Shutdown(Vec<Self>),
-    #[error("local HTTP server or Ctrl-C handler failed: {0}")]
+    #[error("listener or shutdown signal failed: {0}")]
     Io(#[from] std::io::Error),
 }
 
-fn configuration() -> Result<Configuration, AppError> {
-    {
-        let mut arguments = env::args_os().skip(1);
-        if arguments.next().as_deref() != Some(std::ffi::OsStr::new("--local"))
-            || arguments.next().is_some()
-        {
-            return Err(AppError::Usage);
-        }
-    }
-    let mut configuration = Configuration::default();
-    match env::var("OPENHOLDEM_PORT") {
-        Ok(value) => {
-            let port = value.parse::<u16>().map_err(|_| AppError::Port)?;
-            if port == 0 {
-                return Err(AppError::Port);
-            }
-            configuration.listen_address.set_port(port);
-        }
-        Err(env::VarError::NotPresent) => {}
-        Err(env::VarError::NotUnicode(_)) => return Err(AppError::Port),
-    }
-    configuration.validate()?;
-    Ok(configuration)
-}
-
 pub async fn run() -> Result<(), AppError> {
-    let configuration = configuration()?;
-    let origin = format!("http://{}", configuration.listen_address);
-    let policy = RequestPolicy::new(&origin, TransportSecurity::ExplicitLanHttp)?;
+    let (listener, policy) = listener::Listener::configure().await?;
+    let signal = listener::shutdown_signal()?;
     #[cfg(feature = "portable-release")]
     let (frontend_path, data_directory) = {
         let executable = env::current_exe().map_err(AppError::Installation)?;
@@ -94,7 +72,6 @@ pub async fn run() -> Result<(), AppError> {
     let database_path = env::var_os("OPENHOLDEM_DB_PATH")
         .map_or_else(|| data_directory.join("openholdem.sqlite"), PathBuf::from);
     let frontend = tokio::task::spawn_blocking(move || frontend::load(&frontend_path)).await??;
-    let listener = tokio::net::TcpListener::bind(configuration.listen_address).await?;
     let database = Database::open(&database_path).await?;
     let mut deadline = None;
     let result = async {
@@ -115,21 +92,14 @@ pub async fn run() -> Result<(), AppError> {
         if let Some(warning) = policy.warning() {
             eprintln!("WARNING: {warning}");
         }
-        println!("OpenHoldem listening at {origin} (loopback only)");
         let shutdown = Arc::new(tokio::sync::Notify::new());
-        let stopping = Arc::clone(&shutdown);
-        let server = axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .with_graceful_shutdown(async move { stopping.notified().await })
-        .into_future();
+        let server = listener.serve(app, Arc::clone(&shutdown));
         tokio::pin!(server);
         let completed = tokio::select! {
             result = &mut server => Some(result),
-            signal = tokio::signal::ctrl_c() => {
+            signal = signal => {
                 if let Err(error) = signal {
-                    eprintln!("Ctrl-C handler failed; shutting down: {error}");
+                    eprintln!("Shutdown signal handler failed: {error}");
                 }
                 shutdown.notify_one();
                 None

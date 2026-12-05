@@ -1,4 +1,4 @@
-//! Loopback-only application launcher.
+//! OpenHoldem application launcher.
 
 mod app;
 

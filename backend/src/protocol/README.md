@@ -225,14 +225,15 @@ persisted. Consumers derive ratios and display zero denominators as unavailable.
 
 ## Server integration
 
-The [local launcher](../app/mod.rs) retains the shared `AuthRuntime` and starts
+The [launcher](../app/mod.rs) retains the shared `AuthRuntime` and starts
 `RoomRuntime::start_durable` with the SQLite writer. It supplies the same room
-service to the HTTP mutation router and `WsState::with_rooms`, then serves both
-with `into_make_service_with_connect_info::<SocketAddr>()`. On shutdown it
+service to the HTTP mutation router and `WsState::with_rooms`. On shutdown it
 stops the rooms before draining authentication, the HTTP server, and the writer.
-Source-IP budgets use the transport peer address. The launcher explicitly opts
-into loopback HTTP and displays `RequestPolicy::warning()`. The library's HTTPS
-policy uses the Secure `__Host-openholdem` cookie.
+In local mode, source-IP budgets use the loopback transport peer, supplied via
+`ConnectInfo<SocketAddr>`. Server mode accepts requests through a private Unix
+socket. The local HTTPS proxy overwrites `X-OpenHoldem-Client-IP` at that boundary
+to supply the client address. The configured HTTPS policy uses the Secure
+`__Host-openholdem` cookie. See the [Linux deployment guide](../../../deploy/linux/README.md).
 
 ## Room WebSocket commands
 
