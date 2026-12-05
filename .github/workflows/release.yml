@@ -2,7 +2,18 @@ name: Release packages
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and publish
+        required: true
+        type: string
+
+concurrency: release-${{ inputs.tag || github.ref_name }}
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
@@ -12,6 +23,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
@@ -25,10 +39,10 @@ jobs:
       - name: Build and verify Linux package
         shell: bash
         run: |
-          test "v$(node -p "require('./frontend/package.json').version")" = "$GITHUB_REF_NAME"
+          test "v$(node -p "require('./frontend/package.json').version")" = "$RELEASE_TAG"
           cargo test --locked --manifest-path backend/Cargo.toml
           bash scripts/package-linux.sh packages
-          bash scripts/smoke-linux.sh "packages/OpenHoldem-$GITHUB_REF_NAME-linux-x64.tar.gz"
+          bash scripts/smoke-linux.sh "packages/OpenHoldem-$RELEASE_TAG-linux-x64.tar.gz"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: linux-x64
@@ -39,6 +53,9 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
@@ -46,7 +63,7 @@ jobs:
         shell: pwsh
         run: |
           $version = node -p "require('./frontend/package.json').version"
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw 'Tag and package version differ' }
+          if ("v$version" -ne $env:RELEASE_TAG) { throw 'Tag and package version differ' }
           npm.cmd --prefix frontend ci
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./scripts/package-windows.ps1 -OutputDirectory packages
@@ -76,4 +93,4 @@ jobs:
           for checksum in *.sha256; do
             tr -d '\r' < "$checksum" | sha256sum --check -
           done
-          gh release create "$GITHUB_REF_NAME" ./* --verify-tag --title "OpenHoldem $GITHUB_REF_NAME" --notes "Portable Linux x86-64 and Windows x64 downloads with SHA-256 checksums. Follow the [Linux deployment guide](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/deploy/linux/README.md) to deploy behind Caddy with systemd. On Windows, extract the ZIP and run **Start OpenHoldem.cmd**."
+          gh release create "$RELEASE_TAG" ./* --verify-tag --title "OpenHoldem $RELEASE_TAG" --notes "Portable Linux x86-64 and Windows x64 downloads with SHA-256 checksums. Follow the [Linux deployment guide](https://github.com/$GH_REPO/blob/$RELEASE_TAG/deploy/linux/README.md) to deploy behind Caddy with systemd. On Windows, extract the ZIP and run **Start OpenHoldem.cmd**."
