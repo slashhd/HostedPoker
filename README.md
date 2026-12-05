@@ -16,6 +16,14 @@ while you play. The ZIP includes the server and frontend.
 The ZIP stores `openholdem.sqlite` next to `openholdem.exe`. Keep that file
 when moving or updating your installation.
 
+## Deploy on Linux
+
+The Linux x86-64 tarball is available from
+[GitHub Releases](https://github.com/slashhd/HostedPoker/releases). Use
+`openholdem --server` behind a local HTTPS reverse proxy. The
+[Linux deployment guide](deploy/linux/README.md) includes Caddy and systemd
+configuration and explains where the server stores SQLite data.
+
 ## Run from source
 
 Install the Node.js version in [.node-version](.node-version) and the npm
@@ -45,7 +53,7 @@ the server with Ctrl+C.
 | `OPENHOLDEM_PORT` | `3000` | Loopback HTTP port, from 1 to 65535. |
 | `OPENHOLDEM_DB_PATH` | `backend/openholdem.sqlite` | SQLite file. The parent directory must already exist. |
 
-The supplied launcher supports local HTTP on `127.0.0.1` only. SQLite stores
+The `--local` mode binds to `127.0.0.1`. SQLite stores
 registered accounts and completed-hand statistics. Rooms and hands in progress
 live in memory and disappear when the server restarts.
 
@@ -133,6 +141,19 @@ npm.cmd --prefix frontend ci
 
 The script writes the ZIP and its SHA-256 checksum to
 `backend/target/packages/`. Pass `-OutputDirectory` to choose another folder.
+
+To build the Linux x86-64 release from source, install `musl-tools` and Python 3
+on the build host, then run these commands from the repository root.
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+npm --prefix frontend ci
+bash scripts/package-linux.sh
+```
+
+The script writes a tarball and its SHA-256 checksum to
+`backend/target/packages/`. Pass an output directory as its first argument to
+build elsewhere.
 
 ## Developer references
 
