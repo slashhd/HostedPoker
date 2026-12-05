@@ -26,7 +26,7 @@ Create the service account and install the verified archive.
 sudo useradd --system --user-group --home-dir /var/lib/openholdem --shell /usr/sbin/nologin openholdem
 sudo usermod --append --groups openholdem caddy
 sudo install -d -m 0755 /opt/openholdem
-sudo tar -xzf OpenHoldem-v1.1.0-linux-x64.tar.gz -C /opt/openholdem
+sudo tar -xzf OpenHoldem-v1.1.1-linux-x64.tar.gz -C /opt/openholdem
 sudo install -m 0644 /opt/openholdem/deploy/openholdem.service /etc/systemd/system/openholdem.service
 ```
 
