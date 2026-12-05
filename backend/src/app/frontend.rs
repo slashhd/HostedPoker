@@ -13,14 +13,13 @@ use std::{collections::HashMap, fs, io, path::Path, sync::Arc};
 
 type Files = Arc<HashMap<String, (&'static str, Bytes)>>;
 
-pub(super) fn load() -> Result<Router, AppError> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frontend/dist");
+pub(super) fn load(root: &Path) -> Result<Router, AppError> {
     let files = (|| {
-        if fs::symlink_metadata(&root)?.file_type().is_symlink() {
+        if fs::symlink_metadata(root)?.file_type().is_symlink() {
             return Err(io::Error::other("build directory must not be a symlink"));
         }
         let mut files = HashMap::new();
-        collect(&root, "", &mut files)?;
+        collect(root, "", &mut files)?;
         let index = files
             .get("/index.html")
             .cloned()
@@ -28,7 +27,10 @@ pub(super) fn load() -> Result<Router, AppError> {
         files.insert("/".to_owned(), index);
         Ok(files)
     })()
-    .map_err(|source| AppError::Frontend { path: root, source })?;
+    .map_err(|source| AppError::Frontend {
+        path: root.to_path_buf(),
+        source,
+    })?;
     Ok(Router::new()
         .route("/", get(file))
         .route("/index.html", get(file))

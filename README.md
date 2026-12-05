@@ -6,7 +6,17 @@ and choose numeric balances or chip stacks with automatic or custom
 denominations. Registered accounts keep lifetime statistics. Guests can play
 without creating an account.
 
-## Run locally
+## Run on Windows
+
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/slashhd/HostedPoker/releases)
+and extract it into a writable folder. Run **Start OpenHoldem.cmd** and open
+[http://127.0.0.1:3000](http://127.0.0.1:3000). Keep the server window open
+while you play. The ZIP includes the server and frontend.
+
+The ZIP stores `openholdem.sqlite` next to `openholdem.exe`. Keep that file
+when moving or updating your installation.
+
+## Run from source
 
 Install the Node.js version in [.node-version](.node-version) and the npm
 version in [frontend/package.json](frontend/package.json). Install Rust through
@@ -112,6 +122,17 @@ npm --prefix frontend run test:access
 `test:e2e` starts Vite for frontend smoke tests and chip-worker tests.
 `test:access` builds the frontend and starts local Rust servers with separate
 test databases for sign-in, lobby, table settings, and multiplayer gameplay.
+
+To build the Windows x64 release ZIP, install the frontend dependencies
+and run the packaging script from the repository root in PowerShell.
+
+```powershell
+npm.cmd --prefix frontend ci
+& .\scripts\package-windows.ps1
+```
+
+The script writes the ZIP and its SHA-256 checksum to
+`backend/target/packages/`. Pass `-OutputDirectory` to choose another folder.
 
 ## Developer references
 

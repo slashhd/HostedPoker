@@ -23,13 +23,16 @@ pub enum AppError {
     Port,
     #[error(transparent)]
     Configuration(#[from] ConfigurationError),
-    #[error("frontend build unavailable at {path}; run npm --prefix frontend run build: {source}")]
+    #[error("frontend files unavailable at {path}: {source}")]
     Frontend {
         path: PathBuf,
         source: std::io::Error,
     },
     #[error("frontend loader failed: {0}")]
     Loader(#[from] tokio::task::JoinError),
+    #[cfg(feature = "portable-release")]
+    #[error("failed to locate the portable OpenHoldem installation: {0}")]
+    Installation(std::io::Error),
     #[error("database startup failed: {0}")]
     Database(#[from] DatabaseError),
     #[error("authentication lifecycle failed: {0}")]
@@ -71,21 +74,28 @@ fn configuration() -> Result<Configuration, AppError> {
     Ok(configuration)
 }
 
-async fn open_database() -> Result<Database, DatabaseError> {
-    let path = env::var_os("OPENHOLDEM_DB_PATH").map_or_else(
-        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("openholdem.sqlite"),
-        PathBuf::from,
-    );
-    Database::open(&path).await
-}
-
 pub async fn run() -> Result<(), AppError> {
     let configuration = configuration()?;
     let origin = format!("http://{}", configuration.listen_address);
     let policy = RequestPolicy::new(&origin, TransportSecurity::ExplicitLanHttp)?;
-    let frontend = tokio::task::spawn_blocking(frontend::load).await??;
+    #[cfg(feature = "portable-release")]
+    let (frontend_path, data_directory) = {
+        let executable = env::current_exe().map_err(AppError::Installation)?;
+        let directory = executable.parent().ok_or_else(|| {
+            AppError::Installation(std::io::Error::other("executable has no parent directory"))
+        })?;
+        (directory.join("web"), directory.to_path_buf())
+    };
+    #[cfg(not(feature = "portable-release"))]
+    let (frontend_path, data_directory) = {
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        (directory.join("../frontend/dist"), directory)
+    };
+    let database_path = env::var_os("OPENHOLDEM_DB_PATH")
+        .map_or_else(|| data_directory.join("openholdem.sqlite"), PathBuf::from);
+    let frontend = tokio::task::spawn_blocking(move || frontend::load(&frontend_path)).await??;
     let listener = tokio::net::TcpListener::bind(configuration.listen_address).await?;
-    let database = open_database().await?;
+    let database = Database::open(&database_path).await?;
     let mut deadline = None;
     let result = async {
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);

@@ -1,0 +1,18 @@
+OpenHoldem for Windows x64
+
+Extract the entire ZIP into a writable folder.
+Run Start OpenHoldem.cmd and keep its window open while you play.
+Open http://127.0.0.1:3000 in a browser, or use the address printed by the server.
+Press Ctrl+C in the server window to stop OpenHoldem.
+
+The package runs on the computer where you start it. To play a local test hand
+with two players, join one table from two browser profiles or a private window.
+
+The server stores registered accounts and saved statistics in openholdem.sqlite
+beside openholdem.exe. Keep that file if you move or update the installation.
+Running tables end when the server stops.
+
+Set OPENHOLDEM_PORT to use another loopback port or OPENHOLDEM_DB_PATH to use
+a different SQLite file. The database directory must already exist.
+
+See the licenses folder for bundled dependency notices.
