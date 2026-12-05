@@ -45,17 +45,11 @@ export class Inventory {
   ): Inventory {
     return new Inventory(denominations, counts, cap);
   }
-  pay(payment: Payment, solver: Pick<ChangeTable, "denominations" | "counts">): Inventory {
+  pay(payment: Payment, solver: Pick<ChangeTable, "denominations" | "cap" | "counts">): Inventory {
     if (solver.denominations.key !== this.denominations.key) throw new ChipError("SolverMismatch");
     switch (payment.type) {
-      case "automatic": {
-        if (payment.debit > this.value) throw new ChipError("InsufficientValue");
-        return Inventory.create(
-          this.denominations,
-          solver.counts(checkedAmount(this.value - payment.debit)),
-          this.cap,
-        );
-      }
+      case "automatic":
+        return this.payAutomatic(payment.debit, solver);
       case "manual": {
         if (
           payment.counts.length !== this.counts.length ||
@@ -63,16 +57,97 @@ export class Inventory {
         )
           throw new ChipError("Selection");
         const selected = Inventory.create(this.denominations, payment.counts, this.cap);
-        if (selected.value < payment.debit) throw new ChipError("InsufficientValue");
-        const change = solver.counts(checkedAmount(selected.value - payment.debit));
+        const returned = selected.payAutomatic(payment.debit, solver);
         const remaining = this.counts.map((owned, index) =>
-          parseCount(owned - at(payment.counts, index) + at(change, index)),
+          parseCount(owned - at(payment.counts, index) + at(returned.counts, index)),
         );
         return Inventory.create(this.denominations, remaining, this.cap);
       }
       default:
         return assertNever(payment);
     }
+  }
+
+  private payAutomatic(debit: Amount, solver: Pick<ChangeTable, "cap" | "counts">): Inventory {
+    if (debit > this.value) throw new ChipError("InsufficientValue");
+    checkCap(checkedAmount(this.value - debit), solver.cap);
+    if (debit === 0n) return this;
+    if (debit === this.value) {
+      return Inventory.create(
+        this.denominations,
+        this.counts.map(() => 0),
+        this.cap,
+      );
+    }
+    if (debit <= solver.cap) {
+      const exact = solver.counts(debit);
+      if (exact.every((spent, index) => spent <= at(this.counts, index))) {
+        const counts = this.counts.map((owned, index) => owned - at(exact, index));
+        return Inventory.create(this.denominations, counts, this.cap);
+      }
+    }
+
+    const values = this.denominations.values;
+    const counts = [...this.counts];
+    let remaining: bigint = debit;
+    for (let index = counts.length - 1; index >= 0; index--) {
+      const coin = at(values, index);
+      const owned = at(counts, index);
+      const spent = remaining / coin < BigInt(owned) ? countFromBigInt(remaining / coin) : owned;
+      counts[index] = owned - spent;
+      remaining -= BigInt(spent) * coin;
+    }
+    if (remaining === 0n) return Inventory.create(this.denominations, counts, this.cap);
+    const exact = this.selectSubset(debit);
+    if (exact !== null) {
+      return Inventory.create(
+        this.denominations,
+        this.counts.map((owned, index) => owned - at(exact, index)),
+        this.cap,
+      );
+    }
+    const index = values.findIndex(
+      (coin, position) => coin > remaining && at(counts, position) > 0,
+    );
+    counts[index] = at(counts, index) - 1;
+    const change = solver.counts(checkedAmount(at(values, index) - remaining));
+    return Inventory.create(
+      this.denominations,
+      counts.map((owned, position) => parseCount(owned + at(change, position))),
+      this.cap,
+    );
+  }
+
+  private selectSubset(debit: Amount): readonly number[] | null {
+    // Inventory value bounds the target to the room cap (at most 1,000,000).
+    const target = Number(debit);
+    const available = new Int32Array(target + 1).fill(-1);
+    const predecessor = new Int8Array(target + 1).fill(-1);
+    available[0] = 0;
+    for (let index = 0; index < this.counts.length; index++) {
+      const value = at(this.denominations.values, index);
+      const count = at(this.counts, index);
+      if (value > debit || count === 0) continue;
+      const coin = Number(value);
+      for (let amount = 0; amount <= target; amount++) {
+        if (at(available, amount) >= 0) available[amount] = count;
+        else if (amount >= coin && at(available, amount - coin) > 0) {
+          predecessor[amount] = index;
+          available[amount] = at(available, amount - coin) - 1;
+        } else available[amount] = -1;
+      }
+      if (at(available, target) >= 0) {
+        const selected = this.counts.map(() => 0);
+        let remaining = target;
+        while (remaining !== 0) {
+          const index = at(predecessor, remaining);
+          selected[index] = at(selected, index) + 1;
+          remaining -= Number(at(this.denominations.values, index));
+        }
+        return selected;
+      }
+    }
+    return null;
   }
 }
 
@@ -144,18 +219,21 @@ export class ChipConfig {
       case "custom":
         return this.distribution.inventory;
       case "automatic": {
-        const solver = ChangeTable.automatic(buyIn, this.cap);
+        const initialSolver = ChangeTable.automatic(buyIn, this.cap);
+        const denominations = Denominations.automatic(this.bounds.maximum);
         let remaining = buyIn;
-        const reserved = solver.denominations.values.map((value) => {
+        const reserved = initialSolver.denominations.values.map((value) => {
           const reserve = value === 1n ? 20n : value <= this.bounds.bigBlind ? 10n : 0n;
           const count = remaining / value < reserve ? remaining / value : reserve;
           remaining = checkedAmount(remaining - value * count);
           return countFromBigInt(count);
         });
-        const extra = solver.counts(remaining);
+        const extra = initialSolver.counts(remaining);
         return Inventory.create(
-          solver.denominations,
-          reserved.map((count, index) => parseCount(count + at(extra, index))),
+          denominations,
+          denominations.values.map((_, index) =>
+            index < reserved.length ? parseCount(at(reserved, index) + at(extra, index)) : 0,
+          ),
           this.cap,
         );
       }

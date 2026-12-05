@@ -7,7 +7,11 @@ use sqlx::{
 };
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-const SCHEMA: &str = include_str!("../../migrations/0001_identity_and_results.sql");
+const SCHEMA: &str = concat!(
+    include_str!("../../migrations/0001_identity_and_results.sql"),
+    "\n",
+    include_str!("../../migrations/0002_hand_result_extrema.sql"),
+);
 
 /// Initialization refused before a usable shared database is published.
 #[derive(Debug, thiserror::Error)]

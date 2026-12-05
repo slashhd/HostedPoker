@@ -20,6 +20,7 @@ pub struct HandPlayer {
     pub(in crate::engine::nlhe) participant: Participant,
     pub(in crate::engine::nlhe) stack: ChipAmount,
     pub(in crate::engine::nlhe) inventory: Option<Inventory>,
+    pub(in crate::engine::nlhe) contribution_inventory: Option<Inventory>,
     pub(in crate::engine::nlhe) committed: ChipAmount,
     pub(in crate::engine::nlhe) street_committed: ChipAmount,
     pub(in crate::engine::nlhe) status: PlayerStatus,
@@ -33,6 +34,7 @@ impl HandPlayer {
             participant: player.participant(),
             stack: player.participant().starting_stack(),
             inventory: player.inventory().cloned(),
+            contribution_inventory: player.inventory().map(Inventory::empty),
             committed: ChipAmount::ZERO,
             street_committed: ChipAmount::ZERO,
             status: PlayerStatus::Active,
@@ -47,18 +49,25 @@ impl HandPlayer {
     ) -> Result<(), StartError> {
         let debit = self.stack.min(blind);
         let remaining = self.stack.checked_sub(debit)?;
-        let inventory = match &self.inventory {
+        let (inventory, contribution) = match &self.inventory {
             Some(chips) => {
                 let solver = solvers
                     .iter()
                     .find(|table| table.denominations() == chips.denominations())
                     .ok_or(StartError::MissingSolver)?;
-                Some(chips.pay(Payment::Automatic(debit), solver)?)
+                let (remaining, paid) = chips.transfer(Payment::Automatic(debit), solver)?;
+                let contribution = self
+                    .contribution_inventory
+                    .as_ref()
+                    .ok_or(crate::engine::chips::ChipError::InventoryMismatch)?
+                    .merge(&paid)?;
+                (Some(remaining), Some(contribution))
             }
-            None => None,
+            None => (None, None),
         };
         self.stack = remaining;
         self.inventory = inventory;
+        self.contribution_inventory = contribution;
         self.committed = self.committed.checked_add(debit)?;
         self.street_committed = self.committed;
         if remaining == ChipAmount::ZERO {
@@ -86,6 +95,11 @@ impl HandPlayer {
     #[must_use]
     pub const fn inventory(&self) -> Option<&Inventory> {
         self.inventory.as_ref()
+    }
+    /// Exact chips retained from this player's payments until committed settlement.
+    #[must_use]
+    pub const fn contribution_inventory(&self) -> Option<&Inventory> {
+        self.contribution_inventory.as_ref()
     }
     /// Whole-hand contribution, including folded and unmatched amounts held for settlement.
     #[must_use]

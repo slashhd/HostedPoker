@@ -83,7 +83,7 @@ impl RoomSettings {
             return Err(SettingsError::Name);
         }
         let seats = SeatCount::new(input.seats).map_err(|_| SettingsError::Layout)?;
-        if !matches!(input.timer_seconds, 15 | 30 | 60) {
+        if !super::clock::valid_duration(input.timer_seconds) {
             return Err(SettingsError::Layout);
         }
         let cap = CirculatingCap::new(1_000_000)?;
@@ -124,6 +124,12 @@ impl RoomSettings {
     #[must_use]
     pub const fn bounds(&self) -> BuyInBounds {
         self.chips.bounds()
+    }
+
+    /// Validated admission policy, including the exact custom inventory template.
+    #[must_use]
+    pub const fn chip_config(&self) -> &ChipConfig {
+        &self.chips
     }
 
     /// Server action timeout.

@@ -26,6 +26,7 @@ pub(in crate::ws) struct WireSettingsIntent {
     pub command: CommandId,
     pub room: RoomIdentity,
     pub settings: RoomSettings,
+    pub access: Option<crate::protocol::dto::access::RoomAccessUpdate>,
 }
 
 impl RoomService {
@@ -34,12 +35,8 @@ impl RoomService {
         delivery: &Arc<Delivery>,
         intent: WireSettingsIntent,
     ) -> Result<(), ProtocolError> {
-        let member = self.registry.member(&delivery.session, intent.room)?;
-        if !delivery.bind(member.clone()) {
-            return Err(ProtocolError::Forbidden {});
-        }
-        let candidate = settings_input::convert(intent.settings)
-            .map_err(|_| SettingsPreparationError::InvalidSettings);
+        let member = self.registry.wire_member(&delivery.session, intent.room)?;
+        let candidate = settings_candidate(intent.settings, intent.access);
         let state = self
             .state
             .upgrade()
@@ -60,7 +57,7 @@ impl RoomService {
             let entry = state
                 .entries
                 .iter()
-                .find(|entry| entry.matches(&member) && !entry.abort.is_finished())
+                .find(|entry| entry.matches(&member.member) && !entry.abort.is_finished())
                 .ok_or(ProtocolError::RoomUnavailable {})?;
             (
                 entry.actor.clone(),
@@ -84,10 +81,10 @@ impl RoomService {
             lease
         };
         let lease = Arc::new(lease);
-        let mut job = SettingsJob::new(&lease, delivery, intent.room);
+        let mut job = SettingsJob::new(&lease, delivery, member.gate.identity);
         let (sender, receiver) = oneshot::channel();
         let (control, work) = match candidate {
-            Ok(settings) if settings.custom.is_some() => {
+            Ok((settings, access)) if settings.custom.is_some() || access.is_some() => {
                 let (control, worker, gate) = PreparationControl::worker();
                 job.control = Some(worker);
                 (
@@ -96,13 +93,15 @@ impl RoomService {
                         #[cfg(test)]
                         probe: state.probe.clone(),
                         settings,
+                        access,
+                        runtime: tokio::runtime::Handle::current(),
                         result: sender,
                         gate,
                         lease: Arc::clone(&lease),
                     }),
                 )
             }
-            Ok(settings) => {
+            Ok((settings, _)) => {
                 drop(sender.send(Ok(settings_work::immediate(settings))));
                 (PreparationControl::Immediate, None)
             }
@@ -111,12 +110,14 @@ impl RoomService {
                 (PreparationControl::Immediate, None)
             }
         };
-        actor
-            .begin_wire_settings(BeginWireSettings {
-                reply: SettingsReply::new(intent.command, &member, delivery),
-                receiver,
-                control,
-                lease,
+        member
+            .submit(delivery, || {
+                actor.begin_wire_settings(BeginWireSettings {
+                    reply: SettingsReply::new(intent.command, &member.member, delivery),
+                    receiver,
+                    control,
+                    lease,
+                })
             })
             .map_err(|error| actor_error(&error))?;
         if let Some(work) = work {
@@ -135,4 +136,22 @@ impl RoomService {
         drop(state);
         Ok(())
     }
+}
+
+fn settings_candidate(
+    settings: RoomSettings,
+    access: Option<crate::protocol::dto::access::RoomAccessUpdate>,
+) -> Result<
+    (
+        crate::ws::settings::RoomSettings,
+        Option<crate::ws::access::AccessUpdate>,
+    ),
+    SettingsPreparationError,
+> {
+    let access = access
+        .map(crate::ws::access::AccessUpdate::parse)
+        .transpose();
+    settings_input::convert(settings)
+        .map_err(|_| SettingsPreparationError::InvalidSettings)
+        .and_then(|settings| access.map(|access| (settings, access)))
 }

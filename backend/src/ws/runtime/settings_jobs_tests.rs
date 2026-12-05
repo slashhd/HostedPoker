@@ -129,6 +129,7 @@ pub(super) async fn capacity(fixture: &Fixture) -> Result {
                 .create(
                     AdmissionContext { token, address },
                     CreateRoom {
+                        hidden: false,
                         settings,
                         password: None,
                     },

@@ -10,6 +10,7 @@ type Factory<Engine> =
 /// Prepare custom solver leases off-runtime before constructing this value.
 pub struct PreparedSettings<Engine> {
     settings: RoomSettings,
+    access: Option<super::access::PreparedAccess>,
     factory: Factory<Engine>,
 }
 
@@ -21,12 +22,24 @@ impl<Engine> PreparedSettings<Engine> {
     ) -> Self {
         Self {
             settings,
+            access: None,
             factory: Box::new(factory),
         }
     }
 
-    pub(super) fn into_parts(self) -> (RoomSettings, Factory<Engine>) {
-        (self.settings, self.factory)
+    pub(super) fn with_access(mut self, access: Option<super::access::PreparedAccess>) -> Self {
+        self.access = access;
+        self
+    }
+
+    pub(super) fn into_parts(
+        self,
+    ) -> (
+        RoomSettings,
+        Factory<Engine>,
+        Option<super::access::PreparedAccess>,
+    ) {
+        (self.settings, self.factory, self.access)
     }
 }
 

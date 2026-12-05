@@ -34,6 +34,7 @@ async fn jobs_budget_and_owner_drop_during_preflight_cannot_mutate_or_pin_startu
                 address: "127.0.0.1".parse()?,
             },
             CreateRoom {
+                hidden: false,
                 settings: original,
                 password: None,
             },

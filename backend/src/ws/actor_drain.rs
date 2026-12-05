@@ -23,8 +23,8 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 | Message::ReplaceSettings { reply, .. } => {
                     drop(reply.send(Err(ActorError::Closed)));
                 }
-                Message::Depart { reply, .. } => {
-                    drop(reply.send(Err(ActorError::Closed)));
+                Message::Depart(request) => {
+                    drop(request.reply.send(Err(ActorError::Closed)));
                 }
                 Message::CheckSettings(_, reply) => {
                     drop(reply.send(Err(ActorError::Closed)));

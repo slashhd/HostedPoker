@@ -61,6 +61,9 @@ pub enum ActorError {
     /// Pending outcome cannot be bypassed.
     #[error("settlement pending")]
     Settling,
+    /// Terminal-hand preparation failed before a durable outcome existed.
+    #[error("settlement preparation failed: {0}")]
+    SettlementPlanning(#[source] Box<dyn std::error::Error + Send + Sync>),
     /// Effective administration pause prevents a new hand.
     #[error("room paused")]
     Paused,
@@ -84,7 +87,7 @@ pub struct Snapshot<View> {
     pub revision: Revision,
     /// Current action opportunity, absent while settling.
     pub turn: Option<Turn>,
-    /// Whether the engine has an unacknowledged outcome.
+    /// Whether the engine is preparing or awaiting acknowledgement of an outcome.
     pub settling: bool,
     /// Actor-authoritative phase including administration overlays.
     pub phase: crate::protocol::dto::views::Phase,
@@ -103,13 +106,16 @@ pub struct DepartureReceipt {
     pub released_balance: super::game::SeatBalance,
 }
 
+pub(super) struct DepartureRequest {
+    pub session: SessionLease,
+    pub seal: Option<super::ingress::SealAttempt>,
+    pub reply: oneshot::Sender<Result<DepartureReceipt, ActorError>>,
+}
+
 pub(super) enum Message<Engine: RoomGame> {
     BeginWireSettings(super::wire_settings::BeginWireSettings<Engine>),
     Close(SessionLease, oneshot::Sender<Result<Revision, ActorError>>),
-    Depart {
-        session: SessionLease,
-        reply: oneshot::Sender<Result<DepartureReceipt, ActorError>>,
-    },
+    Depart(DepartureRequest),
     CheckSettings(SessionLease, oneshot::Sender<Result<(), ActorError>>),
     ReplaceSettings {
         session: SessionLease,
@@ -141,4 +147,5 @@ pub(super) enum Message<Engine: RoomGame> {
 #[derive(Clone, Copy)]
 pub(super) enum SystemCommand {
     Timeout(Turn),
+    EmptyTimeout(super::actor_empty::EmptyDeadline),
 }

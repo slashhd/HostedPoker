@@ -6,6 +6,9 @@ use crate::engine::{
     money::{ChipAmount, MoneyError},
 };
 
+#[cfg(test)]
+mod dead_layers;
+
 /// One independently contested contribution layer, excluding unmatched chips.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pot {
@@ -20,7 +23,7 @@ impl Pot {
         self.amount
     }
 
-    /// Non-folded players who covered this layer, in frozen physical seat order.
+    /// Live contenders, including inherited dead money, in frozen physical seat order.
     #[must_use]
     pub fn eligible(&self) -> &[PlayerId] {
         &self.eligible
@@ -49,7 +52,7 @@ pub fn contribution_layers(hand: &HandState) -> Result<Vec<ContributionLayer>, M
     levels.sort_unstable();
     levels.dedup();
     let mut previous = ChipAmount::ZERO;
-    let mut layers = Vec::with_capacity(levels.len());
+    let mut layers: Vec<ContributionLayer> = Vec::with_capacity(levels.len());
     for level in levels.into_iter().filter(|level| *level > ChipAmount::ZERO) {
         let contributors: Vec<_> = hand
             .players()
@@ -57,24 +60,38 @@ pub fn contribution_layers(hand: &HandState) -> Result<Vec<ContributionLayer>, M
             .filter(|player| player.committed() >= level)
             .collect();
         let width = level.checked_sub(previous)?;
+        previous = level;
         let layer = match contributors.as_slice() {
             [player] => ContributionLayer::Refund {
                 player_id: player.participant().player_id(),
                 amount: width,
             },
-            players => ContributionLayer::Pot(Pot {
-                amount: width.checked_mul(
+            players => {
+                let amount = width.checked_mul(
                     u64::try_from(players.len()).map_err(|_| MoneyError::OutOfRange)?,
-                )?,
-                eligible: players
+                )?;
+                let mut eligible: Vec<_> = players
                     .iter()
                     .filter(|player| player.is_live())
                     .map(|player| player.participant().player_id())
-                    .collect(),
-            }),
+                    .collect();
+                if eligible.is_empty() {
+                    if let Some(ContributionLayer::Pot(lower)) = layers.last_mut() {
+                        lower.amount = lower.amount.checked_add(amount)?;
+                        continue;
+                    }
+                    // A live player who has not acted still contests dead blinds at level zero.
+                    eligible = hand
+                        .players()
+                        .iter()
+                        .filter(|player| player.is_live())
+                        .map(|player| player.participant().player_id())
+                        .collect();
+                }
+                ContributionLayer::Pot(Pot { amount, eligible })
+            }
         };
         layers.push(layer);
-        previous = level;
     }
     Ok(layers)
 }

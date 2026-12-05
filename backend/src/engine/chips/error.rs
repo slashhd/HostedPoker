@@ -39,6 +39,9 @@ pub enum ChipError {
     /// The supplied solver uses another denomination set.
     #[error("solver denominations do not match inventory")]
     SolverMismatch,
+    /// Physical bags must share the room denomination profile and value cap.
+    #[error("inventory profiles do not match")]
+    InventoryMismatch,
     /// A bounded allocation could not be reserved.
     #[error("solver allocation failed")]
     Allocation,

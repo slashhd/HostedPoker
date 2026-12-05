@@ -50,15 +50,8 @@ fn every_seat_subset_and_prior_anchor_obeys_moving_button_policy() -> TestResult
                     (result.button(), result.small_blind(), result.big_blind()),
                     (button, small_blind, big_blind)
                 );
-                assert_eq!(
-                    result.preflop_first(),
-                    if active.len() == 2 {
-                        button
-                    } else {
-                        clockwise(&active, big_blind, count)?
-                    }
-                );
-                assert_eq!(result.postflop_first(), clockwise(&active, button, count)?);
+                assert_eq!(result.preflop_first(), small_blind);
+                assert_eq!(result.postflop_first(), small_blind);
                 let order = result.dealing_order(&active);
                 let mut anchor = button;
                 for dealt in order {

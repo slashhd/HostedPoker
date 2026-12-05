@@ -6,11 +6,13 @@ use super::{
     transport::{Operation, WireRequest},
 };
 use crate::protocol::{
-    dto::{ClientMessage, counts::V1},
+    dto::{ClientMessage, counts::V1, scalars},
     errors::ProtocolError,
     events::ServerMessage,
 };
 use std::sync::Arc;
+
+mod routing;
 
 pub(super) const fn actor_error(error: &ActorError) -> ProtocolError {
     match error {
@@ -20,7 +22,7 @@ pub(super) const fn actor_error(error: &ActorError) -> ProtocolError {
         ActorError::Stale => ProtocolError::StaleRevision {},
         ActorError::Settling => ProtocolError::SettlementPending {},
         ActorError::Paused | ActorError::WouldOrphanRoom => ProtocolError::IllegalAction {},
-        ActorError::Invariant => ProtocolError::Internal {},
+        ActorError::Invariant | ActorError::SettlementPlanning(_) => ProtocolError::Internal {},
         ActorError::Engine(error) => crate::protocol::nlhe::engine_error(error),
     }
 }
@@ -30,100 +32,82 @@ pub(super) fn dispatch(
     state: &WsState,
     delivery: &Arc<Delivery>,
 ) -> Result<(), ProtocolError> {
-    let (command, room_id, incarnation_id, operation) = match message {
-        ClientMessage::SubscribeRoom {
-            command_id,
-            room_id,
-            incarnation_id,
-            ..
-        } => (command_id, room_id, incarnation_id, Operation::Subscribe),
-        ClientMessage::RequestSnapshot {
-            command_id,
-            room_id,
-            incarnation_id,
-            ..
-        } => (command_id, room_id, incarnation_id, Operation::Snapshot),
-        ClientMessage::Start {
-            command_id,
-            room_id,
-            incarnation_id,
-            ..
-        } => (command_id, room_id, incarnation_id, Operation::Start),
-        ClientMessage::Pause {
-            command_id,
-            room_id,
-            incarnation_id,
-            ..
-        } => (command_id, room_id, incarnation_id, Operation::Pause),
-        ClientMessage::Resume {
-            command_id,
-            room_id,
-            incarnation_id,
-            ..
-        } => (command_id, room_id, incarnation_id, Operation::Resume),
-        ClientMessage::Close {
-            command_id,
-            room_id,
-            incarnation_id,
-            ..
-        } => (command_id, room_id, incarnation_id, Operation::Close),
-        ClientMessage::PlayerAction {
-            command_id,
-            room_id,
-            incarnation_id,
-            revision,
-            hand_id,
-            turn_id,
-            action,
-            ..
-        } => {
-            let context = ActionContext {
-                room: RoomIdentity {
-                    room_id: room_id.0,
-                    incarnation_id: incarnation_id.0,
-                },
-                revision: revision.0,
-                hand: hand_id.0,
-                turn: turn_id.0,
-            };
-            (
-                command_id,
-                room_id,
-                incarnation_id,
-                Operation::Action(context, action),
-            )
-        }
-        ClientMessage::Hello { .. } => return Err(ProtocolError::InvalidMessage {}),
-        ClientMessage::SubscribeLobby { command_id, .. } => {
+    match routing::route(message)? {
+        routing::Route::Room((command, room_id, incarnation_id, operation)) => submit(
+            state,
+            delivery,
+            (command, identity(room_id, incarnation_id), operation),
+        ),
+        routing::Route::Lobby(command_id) => {
             state.registry.subscribe_lobby(command_id, delivery);
-            return Ok(());
+            Ok(())
         }
-        ClientMessage::UpdateSettings {
-            command_id,
-            room_id,
-            incarnation_id,
-            settings,
-            ..
-        } => {
-            let rooms = state
-                .rooms
-                .as_ref()
-                .ok_or(ProtocolError::IllegalAction {})?;
-            return rooms.wire_settings(
-                delivery,
-                super::runtime::settings_lookup::WireSettingsIntent {
-                    command: command_id,
-                    room: identity(room_id, incarnation_id),
-                    settings,
-                },
-            );
-        }
-        ClientMessage::SetSitOut { .. }
-        | ClientMessage::LeaveRoom { .. }
-        | ClientMessage::Rebuy { .. } => return Err(ProtocolError::IllegalAction {}),
+        routing::Route::Settings(intent) => update_settings(state, delivery, intent),
+        routing::Route::Leave(intent) => leave_room(state, delivery, intent),
+    }
+}
+
+fn action_command(
+    command: scalars::CommandId,
+    room: (scalars::RoomId, scalars::IncarnationId),
+    action: (
+        scalars::Revision,
+        scalars::HandId,
+        scalars::TurnId,
+        crate::protocol::dto::PlayerAction,
+    ),
+) -> (
+    scalars::CommandId,
+    scalars::RoomId,
+    scalars::IncarnationId,
+    Operation<crate::protocol::dto::PlayerAction>,
+) {
+    let (room_id, incarnation_id) = room;
+    let (revision, hand, turn, action) = action;
+    let context = ActionContext {
+        room: identity(room_id, incarnation_id),
+        revision: revision.0,
+        hand: hand.0,
+        turn: turn.0,
     };
-    let room = identity(room_id, incarnation_id);
-    submit(state, delivery, (command, room, operation))
+    (
+        command,
+        room_id,
+        incarnation_id,
+        Operation::Action(context, action),
+    )
+}
+
+fn leave_room(
+    state: &WsState,
+    delivery: &Arc<Delivery>,
+    intent: (crate::protocol::dto::scalars::CommandId, RoomIdentity),
+) -> Result<(), ProtocolError> {
+    let (command, identity) = intent;
+    let member = state.registry.wire_member(&delivery.session, identity)?;
+    let port = running_transport(&member.member)?;
+    member
+        .seal_wire(delivery, |seal| {
+            port.submit(WireRequest {
+                command,
+                session: delivery.session.clone(),
+                operation: Operation::LeaveRoom(seal),
+                delivery: Arc::clone(delivery),
+            })
+        })
+        .map_err(|error| actor_error(&error))
+}
+
+fn update_settings(
+    state: &WsState,
+    delivery: &Arc<Delivery>,
+    intent: super::runtime::settings_lookup::WireSettingsIntent,
+) -> Result<(), ProtocolError> {
+    state
+        .rooms
+        .as_ref()
+        .ok_or(ProtocolError::IllegalAction {})?
+        .wire_settings(delivery, intent)
 }
 
 const fn identity(
@@ -148,18 +132,18 @@ fn submit(
     routed: RoomCommand,
 ) -> Result<(), ProtocolError> {
     let (command, identity, operation) = routed;
-    let member = state.registry.member(&delivery.session, identity)?;
-    let port = running_transport(&member)?;
-    if !delivery.bind(member) {
-        return Err(ProtocolError::Forbidden {});
-    }
-    port.submit(WireRequest {
-        command,
-        session: delivery.session.clone(),
-        operation,
-        delivery: Arc::clone(delivery),
-    })
-    .map_err(|error| actor_error(&error))
+    let member = state.registry.wire_member(&delivery.session, identity)?;
+    let port = running_transport(&member.member)?;
+    member
+        .submit(delivery, || {
+            port.submit(WireRequest {
+                command,
+                session: delivery.session.clone(),
+                operation,
+                delivery: Arc::clone(delivery),
+            })
+        })
+        .map_err(|error| actor_error(&error))
 }
 
 fn running_transport(

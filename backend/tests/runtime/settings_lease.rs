@@ -116,7 +116,7 @@ async fn play(fixture: &Fixture, created: &CreatedRoom, guest: &RoomHandle) -> R
     assert_eq!(seat.stack.value(), 2380);
     assert_eq!(
         seat.inventory.as_ref().ok_or("inventory")?.counts(),
-        [2, 2, 593]
+        [4, 0, 594]
     );
     act(created, guest, Action::Fold).await?;
     let pending = created.actor.snapshot::<NlheAdapter>(member).await?;

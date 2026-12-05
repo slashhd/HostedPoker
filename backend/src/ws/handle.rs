@@ -40,6 +40,7 @@ pub struct SeatView {
 
 #[derive(Debug)]
 pub(super) struct Member {
+    pub ingress: Arc<super::ingress::IngressGate>,
     pub seat: SeatView,
     pub lease: SeatLease,
     pub presence_order: u64,
@@ -56,7 +57,6 @@ pub(super) struct Members {
 pub(super) struct Room {
     pub identity: RoomIdentity,
     pub code: String,
-    pub password: Option<Arc<crate::auth::PasswordHash>>,
     pub database: Database,
     pub owner: Mutex<RoomOwner>,
     pub lobby: std::sync::Weak<super::lobby_live::Broker>,

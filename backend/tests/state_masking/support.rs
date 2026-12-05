@@ -102,6 +102,11 @@ pub fn snapshot(
         .collect();
     let view = encode_view(table.project_for(recipient)?, &metadata)?;
     Ok(RoomSnapshot {
+        access: openholdem_backend::protocol::dto::access::RoomAccess {
+            code: "ABCDEFGH".into(),
+            hidden: false,
+            locked: false,
+        },
         room_id: RoomId::from_uuid(Uuid::from_u128(500)).into(),
         incarnation_id: Uuid::from_u128(501).into(),
         revision: Revision::new(1).into(),
@@ -121,8 +126,10 @@ pub fn snapshot(
         seats: view.seats,
         board: view.board,
         pots: view.pots,
+        pot_inventory: view.pot_inventory,
         phase: view.phase,
         hand_id: view.hand_id,
+        blinds: view.blinds,
         turn: view.actor.map(|player_id| TurnView {
             player_id,
             turn_id: TurnId::from_uuid(Uuid::from_u128(502)).into(),
@@ -133,6 +140,7 @@ pub fn snapshot(
         showdown_reveals: view.showdown_reveals,
         settlement: view.settlement,
         last_result: view.last_result,
+        result_hold: None,
         movements: vec![],
     })
 }

@@ -8,7 +8,6 @@ use openholdem_backend::engine::{
 fn big_blind_keeps_option_and_streets_reset_only_street_commitments() -> TestResult {
     let mut table = table(&[1000, 1000, 1000])?;
     start(&mut table)?;
-    act(&mut table, 0, Action::Call)?;
     act(&mut table, 1, Action::Call)?;
 
     let actions = table.legal_actions(principal(2))?;
@@ -17,6 +16,7 @@ fn big_blind_keeps_option_and_streets_reset_only_street_commitments() -> TestRes
     assert_eq!(actions.raise_to.ok_or("BB option")?.minimum(), amount(200));
     assert_eq!(table.hand().ok_or("hand")?.deal().street(), Street::Preflop);
     act(&mut table, 2, Action::Check)?;
+    act(&mut table, 0, Action::Call)?;
     let hand = table.hand().ok_or("hand")?;
     assert_eq!(hand.deal().street(), Street::Flop);
     assert_eq!(hand.betting().phase(), BettingPhase::Acting(seat(1)));
@@ -42,6 +42,8 @@ fn big_blind_keeps_option_and_streets_reset_only_street_commitments() -> TestRes
 fn targets_are_total_street_values_and_full_raise_changes_increment() -> TestResult {
     let mut table = table(&[1000, 1000, 1000])?;
     start(&mut table)?;
+    act(&mut table, 1, Action::Call)?;
+    act(&mut table, 2, Action::Check)?;
 
     act(&mut table, 0, Action::RaiseTo(amount(350)))?;
 
@@ -76,10 +78,11 @@ fn targets_are_total_street_values_and_full_raise_changes_increment() -> TestRes
 fn short_opening_all_in_cannot_be_completed_or_reopen_a_checker() -> TestResult {
     let mut table = table(&[1000, 1000, 125, 1000])?;
     start(&mut table)?;
-    for index in [3, 0, 1] {
+    act(&mut table, 1, Action::Call)?;
+    act(&mut table, 2, Action::Check)?;
+    for index in [3, 0] {
         act(&mut table, index, Action::Call)?;
     }
-    act(&mut table, 2, Action::Check)?;
     act(&mut table, 1, Action::Check)?;
     act(&mut table, 2, Action::AllIn)?;
     let before = observe(&table)?;
@@ -111,6 +114,8 @@ fn short_opening_all_in_cannot_be_completed_or_reopen_a_checker() -> TestResult 
 fn outstanding_short_call_precedes_runout_and_dry_side_pot_is_rejected() -> TestResult {
     let mut table = table(&[1000, 300, 175])?;
     start(&mut table)?;
+    act(&mut table, 1, Action::Call)?;
+    act(&mut table, 2, Action::Check)?;
     act(&mut table, 0, Action::RaiseTo(amount(300)))?;
     act(&mut table, 1, Action::AllIn)?;
     assert_eq!(table.hand().ok_or("hand")?.deal().board().len(), 0);
@@ -155,6 +160,9 @@ fn short_blinds_keep_nominal_call_when_contested_but_not_a_dry_excess() -> TestR
     for (stacks, expected) in [(vec![1000, 1000, 25], 100), (vec![1000, 25, 25], 25)] {
         let mut table = table(&stacks)?;
         start(&mut table)?;
+        if table.hand().ok_or("hand")?.betting().phase() == BettingPhase::Acting(seat(1)) {
+            act(&mut table, 1, Action::Call)?;
+        }
 
         let actions = table.legal_actions(principal(0))?;
 
@@ -176,9 +184,9 @@ fn short_blinds_keep_nominal_call_when_contested_but_not_a_dry_excess() -> TestR
 fn folded_and_all_in_players_are_skipped_and_fold_win_never_runs_out() -> TestResult {
     let mut table = table(&[1000, 1000, 100, 1000])?;
     start(&mut table)?;
+    act(&mut table, 1, Action::Call)?;
     act(&mut table, 3, Action::Fold)?;
     act(&mut table, 0, Action::Call)?;
-    act(&mut table, 1, Action::Call)?;
     assert_eq!(
         table.hand().ok_or("hand")?.betting().phase(),
         BettingPhase::Acting(seat(1))

@@ -28,6 +28,7 @@ pub(super) struct PublicRoomObservation {
     pub occupied: usize,
     pub phase: Phase,
     pub settings: RoomSettings,
+    pub access: crate::protocol::dto::access::RoomAccess,
 }
 
 impl RoomRegistry {
@@ -55,7 +56,7 @@ impl RoomRegistry {
                 state.rooms.values().map(Arc::clone).collect::<Vec<_>>(),
             )
         };
-        let mut rooms: Vec<RoomSummary> = tokio::time::timeout(
+        let observations: Vec<Option<RoomSummary>> = tokio::time::timeout(
             Duration::from_secs(5),
             stream::iter(rooms)
                 .map(|room| summary(room, session))
@@ -67,6 +68,7 @@ impl RoomRegistry {
         if !session.is_valid() {
             return Err(AuthError::Session.into());
         }
+        let mut rooms: Vec<_> = observations.into_iter().flatten().collect();
         rooms.sort_by(|left, right| left.code.cmp(&right.code));
         Ok(LobbySnapshot {
             revision: revision.into(),
@@ -75,15 +77,22 @@ impl RoomRegistry {
     }
 }
 
-async fn summary(room: Arc<Room>, session: &SessionLease) -> Result<RoomSummary, AdmissionError> {
+async fn summary(
+    room: Arc<Room>,
+    session: &SessionLease,
+) -> Result<Option<RoomSummary>, AdmissionError> {
     let receiver = {
         let owner = room.owner.lock().map_err(|_| AdmissionError::Unavailable)?;
+        if owner.access.hidden {
+            return Ok(None);
+        }
         match &owner.state {
             OwnerState::Lobby(members) => {
                 let observation = PublicRoomObservation {
                     occupied: members.seats.len(),
                     phase: Phase::Waiting {},
                     settings: owner.settings.clone(),
+                    access: owner.access.view(&room.code),
                 };
                 drop(owner);
                 return encode(&room, observation);
@@ -93,6 +102,7 @@ async fn summary(room: Arc<Room>, session: &SessionLease) -> Result<RoomSummary,
                     occupied: 0,
                     phase: Phase::Closed {},
                     settings: owner.settings.clone(),
+                    access: owner.access.view(&room.code),
                 };
                 drop(owner);
                 return encode(&room, observation);
@@ -111,8 +121,14 @@ async fn summary(room: Arc<Room>, session: &SessionLease) -> Result<RoomSummary,
     encode(&room, observation)
 }
 
-fn encode(room: &Room, observation: PublicRoomObservation) -> Result<RoomSummary, AdmissionError> {
-    Ok(RoomSummary {
+fn encode(
+    room: &Room,
+    observation: PublicRoomObservation,
+) -> Result<Option<RoomSummary>, AdmissionError> {
+    if observation.access.hidden {
+        return Ok(None);
+    }
+    Ok(Some(RoomSummary {
         room_id: room.identity.room_id.into(),
         incarnation_id: room.identity.incarnation_id.into(),
         code: room.code.clone(),
@@ -123,7 +139,7 @@ fn encode(room: &Room, observation: PublicRoomObservation) -> Result<RoomSummary
         .map_err(|_| AdmissionError::Unavailable)?,
         settings: super::nlhe_transport::settings(&observation.settings)
             .map_err(|_| AdmissionError::Unavailable)?,
-        locked: room.password.is_some(),
+        locked: observation.access.locked,
         phase: observation.phase,
-    })
+    }))
 }

@@ -104,6 +104,7 @@ pub fn creation(name: &str, seats: u32) -> Result<CreateRoom, Box<dyn std::error
     let mut input = RoomSettingsInput::defaults(name)?;
     input.seats = seats;
     Ok(CreateRoom {
+        hidden: false,
         settings: RoomSettings::parse(input)?,
         password: None,
     })

@@ -3,6 +3,8 @@
 mod interruption;
 #[path = "auth_api/security.rs"]
 mod security;
+#[path = "auth_api/stats.rs"]
+mod stats;
 #[path = "support/auth_api.rs"]
 mod support;
 
@@ -88,6 +90,8 @@ async fn register_login_guest_and_own_stats_flow() -> TestResult {
     assert_ne!(account.cookie, bootstrap.cookie);
     let stats = fixture.get("/api/v1/me/stats", Some(&account)).await?;
     assert_eq!(stats.field("/stats/handsPlayed")?, "0");
+    assert_eq!(stats.field("/stats/biggestWin")?, "0");
+    assert_eq!(stats.field("/stats/biggestLoss")?, "0");
     let user = account.field("/identity/userId")?.as_str().ok_or("user")?;
     sqlx::query("UPDATE user_stats SET hands_played = 9007199254740993, chips_won = 9223372036854775807 WHERE user_id = ?")
         .bind(user).execute(fixture.database.pool()).await?;

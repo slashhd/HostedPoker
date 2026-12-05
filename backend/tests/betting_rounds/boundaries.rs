@@ -1,5 +1,6 @@
 use super::*;
 use openholdem_backend::engine::nlhe::betting::BettingPhase;
+use openholdem_backend::engine::types::Street;
 
 #[test]
 fn idle_and_unbet_actions_reject_without_mutation() -> TestResult {
@@ -26,19 +27,19 @@ fn idle_and_unbet_actions_reject_without_mutation() -> TestResult {
         (Action::BetTo(amount(901)), BettingError::InsufficientStack),
     ] {
         assert_eq!(
-            table.apply_action(principal(1), ActionRequest::new(action)),
+            table.apply_action(principal(0), ActionRequest::new(action)),
             Err(error)
         );
         assert_eq!(observe(&table)?, before);
     }
-    act(&mut table, 1, Action::BetTo(amount(100)))?;
+    act(&mut table, 0, Action::BetTo(amount(100)))?;
     assert_eq!(
-        table.hand().ok_or("hand")?.player(seat(1))?.stack(),
+        table.hand().ok_or("hand")?.player(seat(0))?.stack(),
         amount(800)
     );
     assert_eq!(
         table
-            .legal_actions(principal(0))?
+            .legal_actions(principal(1))?
             .raise_to
             .ok_or("raise")?
             .minimum(),
@@ -51,9 +52,9 @@ fn idle_and_unbet_actions_reject_without_mutation() -> TestResult {
 fn an_unacted_player_can_raise_a_short_opening_by_a_full_increment() -> TestResult {
     let mut table = table(&[1000, 125, 1000])?;
     start(&mut table)?;
-    act(&mut table, 0, Action::Call)?;
     act(&mut table, 1, Action::Call)?;
     act(&mut table, 2, Action::Check)?;
+    act(&mut table, 0, Action::Call)?;
     act(&mut table, 1, Action::BetTo(amount(25)))?;
 
     act(&mut table, 2, Action::RaiseTo(amount(125)))?;
@@ -73,7 +74,7 @@ fn an_unacted_player_can_raise_a_short_opening_by_a_full_increment() -> TestResu
 }
 
 #[test]
-fn heads_up_has_small_blind_first_preflop_and_big_blind_first_postflop() -> TestResult {
+fn heads_up_has_small_blind_first_on_every_street() -> TestResult {
     let mut table = table(&[1000, 1000])?;
     start(&mut table)?;
     assert_eq!(
@@ -84,9 +85,16 @@ fn heads_up_has_small_blind_first_preflop_and_big_blind_first_postflop() -> Test
 
     act(&mut table, 1, Action::Check)?;
 
-    assert_eq!(
-        table.hand().ok_or("hand")?.betting().phase(),
-        BettingPhase::Acting(seat(1))
-    );
+    for street in [Street::Flop, Street::Turn, Street::River] {
+        let hand = table.hand().ok_or("hand")?;
+        assert_eq!(hand.deal().street(), street);
+        assert_eq!(hand.betting().phase(), BettingPhase::Acting(seat(0)));
+        act(&mut table, 0, Action::Check)?;
+        assert_eq!(
+            table.hand().ok_or("hand")?.betting().phase(),
+            BettingPhase::Acting(seat(1))
+        );
+        act(&mut table, 1, Action::Check)?;
+    }
     Ok(())
 }

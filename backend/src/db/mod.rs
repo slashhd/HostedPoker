@@ -2,8 +2,8 @@
 //!
 //! Persistent counters and amounts use checked signed INTEGERs (`0..=i64::MAX`),
 //! even though wire counters/revisions support all u64.
-//! Task 13 must reject aggregate overflow within the completed-hand transaction.
-//! Revisions are ephemeral; if persisted later they require the same range gate.
+//! The completed-hand transaction rejects aggregate overflow.
+//! Room revisions are kept in memory.
 
 mod connection;
 pub mod hands;

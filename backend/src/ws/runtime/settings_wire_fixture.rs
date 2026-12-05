@@ -39,7 +39,7 @@ pub(super) struct Fixture {
     pub(super) database: Database,
     _disk: TemporaryDatabase,
     pub(super) server: JoinHandle<std::io::Result<()>>,
-    address: SocketAddr,
+    pub(super) address: SocketAddr,
     pub token: SessionToken,
     pub socket: Option<Socket>,
     pub extra: Option<Socket>,
@@ -169,6 +169,10 @@ impl Fixture {
     }
 
     pub async fn connect(&self) -> Result<Socket> {
+        self.connect_as(&self.token).await
+    }
+
+    pub async fn connect_as(&self, token: &SessionToken) -> Result<Socket> {
         let mut request = format!("ws://{}/ws", self.address).into_client_request()?;
         request
             .headers_mut()
@@ -178,11 +182,17 @@ impl Fixture {
             .insert("sec-websocket-protocol", "openholdem.v1".parse()?);
         request.headers_mut().insert(
             "cookie",
-            format!("__Host-openholdem={}", self.token.expose()).parse()?,
+            format!("__Host-openholdem={}", token.expose()).parse()?,
         );
         let (mut socket, _) = tokio_tungstenite::connect_async(request).await?;
-        socket.send(Message::Text(json!({"type":"hello","protocolVersion":1,
-            "commandId":"00000000-0000-0000-0000-000000000001","csrfToken":self.token.csrf().expose()}).to_string().into())).await?;
+        socket
+            .send(Message::Text(
+                json!({"type":"hello","protocolVersion":1,
+            "commandId":"00000000-0000-0000-0000-000000000001","csrfToken":token.csrf().expose()})
+                .to_string()
+                .into(),
+            ))
+            .await?;
         assert!(matches!(
             receive(&mut socket).await?,
             ServerMessage::Welcome { .. }
@@ -218,11 +228,14 @@ impl Fixture {
 }
 
 pub(super) async fn receive(socket: &mut Socket) -> Result<ServerMessage> {
-    let frame = tokio::time::timeout(BOUND, socket.next())
-        .await?
-        .ok_or("socket closed")??;
-    match frame {
-        Message::Text(text) => Ok(serde_json::from_str(&text)?),
-        other => Err(format!("expected text: {other:?}").into()),
-    }
+    tokio::time::timeout(BOUND, async {
+        loop {
+            match socket.next().await.ok_or("socket closed")?? {
+                Message::Text(text) => return Ok(serde_json::from_str(&text)?),
+                Message::Ping(bytes) => socket.send(Message::Pong(bytes)).await?,
+                other => return Err(format!("expected text: {other:?}").into()),
+            }
+        }
+    })
+    .await?
 }

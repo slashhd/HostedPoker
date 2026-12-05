@@ -33,10 +33,11 @@ async fn full_retry_queue_keeps_failure_and_close_eligible_until_drained() -> Te
                 let (reply, receiver) = oneshot::channel();
                 let pending = fixture.actor.engine.pending_outcome().ok_or("pending")?;
                 let outcome = pending.clone();
-                fixture
-                    .actor
-                    .settlements
-                    .try_send(SettlementRequest { outcome, reply })?;
+                fixture.actor.settlements.try_send(SettlementRequest {
+                    outcome,
+                    frozen_hand: None,
+                    reply,
+                })?;
                 let result = fixture.admin_command(&session, AdminCommand::Resume);
                 assert!(matches!(result, Err(ActorError::Busy)));
                 assert_failed(fixture, accepted);

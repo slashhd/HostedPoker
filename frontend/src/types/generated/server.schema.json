@@ -315,6 +315,33 @@
     }
   ],
   "definitions": {
+    "BlindSeats": {
+      "description": "Stable physical blind seats for the dealt hand, including short blinds.",
+      "type": "object",
+      "properties": {
+        "big": {
+          "description": "Wire field `big`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatIndex"
+            }
+          ]
+        },
+        "small": {
+          "description": "Wire field `small`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/SeatIndex"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "small",
+        "big"
+      ]
+    },
     "ChangeKind": {
       "description": "Room-update routing discriminator; only `state_changed` is coalescible.",
       "oneOf": [
@@ -624,6 +651,137 @@
       "required": [
         "handId",
         "players"
+      ]
+    },
+    "HandCategory": {
+      "description": "Best five-card category for a revealed showdown hand.",
+      "oneOf": [
+        {
+          "description": "Wire variant `HighCard`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "high_card"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Pair`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "pair"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `TwoPair`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "two_pair"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `ThreeOfAKind`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "three_of_a_kind"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Straight`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "straight"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Flush`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "flush"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `FullHouse`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "full_house"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `FourOfAKind`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "four_of_a_kind"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Wire variant `StraightFlush`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "straight_flush"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
       ]
     },
     "HandId": {
@@ -1447,9 +1605,82 @@
         "legalActions"
       ]
     },
+    "ResultHoldView": {
+      "description": "Server-owned durable result hold; only active dealt members may vote.",
+      "type": "object",
+      "properties": {
+        "canVote": {
+          "description": "Wire field `can_vote`.",
+          "type": "boolean"
+        },
+        "deadline": {
+          "description": "Wire field `deadline`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/UnixMillis"
+            }
+          ]
+        },
+        "handId": {
+          "description": "Wire field `hand_id`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HandId"
+            }
+          ]
+        },
+        "requiredVotes": {
+          "description": "Wire field `required_votes`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/OccupiedSeats"
+            }
+          ]
+        },
+        "votedPlayerIds": {
+          "description": "Wire field `voted_player_ids`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PlayerId"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "handId",
+        "deadline",
+        "requiredVotes",
+        "votedPlayerIds",
+        "canVote"
+      ]
+    },
     "Revision": {
       "type": "string",
       "pattern": "^(0|([1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615))$"
+    },
+    "RoomAccess": {
+      "description": "Access metadata visible only to authenticated room members.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Wire field `code`.",
+          "type": "string"
+        },
+        "hidden": {
+          "description": "Wire field `hidden`.",
+          "type": "boolean"
+        },
+        "locked": {
+          "description": "Wire field `locked`.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "hidden",
+        "locked"
+      ]
     },
     "RoomId": {
       "type": "string",
@@ -1550,11 +1781,30 @@
       "description": "Recipient-specific full snapshot produced through `RoomAdapter::project_for`.",
       "type": "object",
       "properties": {
+        "access": {
+          "description": "Wire field `access`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RoomAccess"
+            }
+          ]
+        },
         "adminId": {
           "description": "Wire field `admin_id`.",
           "allOf": [
             {
               "$ref": "#/definitions/PlayerId"
+            }
+          ]
+        },
+        "blinds": {
+          "description": "Wire field `blinds`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlindSeats"
+            },
+            {
+              "type": "null"
             }
           ]
         },
@@ -1610,6 +1860,16 @@
             }
           ]
         },
+        "potInventory": {
+          "description": "Wire field `pot_inventory`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/ChipSelection"
+          }
+        },
         "pots": {
           "description": "Wire field `pots`.",
           "type": "array",
@@ -1622,6 +1882,17 @@
           "allOf": [
             {
               "$ref": "#/definitions/RecipientView"
+            }
+          ]
+        },
+        "resultHold": {
+          "description": "Wire field `result_hold`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ResultHoldView"
+            },
+            {
+              "type": "null"
             }
           ]
         },
@@ -1697,19 +1968,23 @@
         "incarnationId",
         "revision",
         "settings",
+        "access",
         "adminId",
         "seats",
         "board",
         "pots",
         "phase",
+        "potInventory",
         "handId",
+        "blinds",
         "turn",
         "serverTime",
         "recipient",
         "showdownReveals",
         "settlement",
         "lastResult",
-        "movements"
+        "movements",
+        "resultHold"
       ]
     },
     "RoomSummary": {
@@ -2054,6 +2329,14 @@
             "$ref": "#/definitions/VisibleCard"
           }
         },
+        "category": {
+          "description": "Wire field `category`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/HandCategory"
+            }
+          ]
+        },
         "playerId": {
           "description": "Wire field `player_id`.",
           "allOf": [
@@ -2066,7 +2349,8 @@
       "additionalProperties": false,
       "required": [
         "playerId",
-        "cards"
+        "cards",
+        "category"
       ]
     },
     "TurnId": {
@@ -2116,6 +2400,27 @@
           "additionalProperties": false,
           "required": [
             "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Custom`.",
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "description": "Wire field `seconds`.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "seconds"
           ]
         }
       ]

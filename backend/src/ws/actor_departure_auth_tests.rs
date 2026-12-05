@@ -78,6 +78,7 @@ async fn departure_publication_continues_when_recipient_expires_during_authoriza
             .create(
                 context(healthy_token),
                 CreateRoom {
+                    hidden: false,
                     settings: RoomSettings::parse(RoomSettingsInput::defaults("Expiry")?)?,
                     password: None,
                 },

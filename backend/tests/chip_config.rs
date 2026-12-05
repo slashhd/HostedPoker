@@ -22,8 +22,11 @@ fn automatic_admission_reserves_small_chips_before_greedy_remainder() -> Result<
 
     let inventory = config.admit(ChipAmount::new(2000)?, ChipAmount::ZERO)?;
 
-    assert_eq!(inventory.denominations().values(), [1, 5, 25, 100, 500]);
-    assert_eq!(inventory.counts(), [20, 11, 1, 4, 3]);
+    assert_eq!(
+        inventory.denominations().values(),
+        [1, 5, 25, 100, 500, 1000]
+    );
+    assert_eq!(inventory.counts(), [20, 11, 1, 4, 3, 0]);
     assert_eq!(inventory.value().value(), 2000);
     assert!(
         config

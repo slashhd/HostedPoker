@@ -305,6 +305,22 @@
       "description": "Exact committed-hand aggregates; ratios are derived by consumers.",
       "type": "object",
       "properties": {
+        "biggestLoss": {
+          "description": "Wire field `biggest_loss`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
+        "biggestWin": {
+          "description": "Wire field `biggest_win`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Counter"
+            }
+          ]
+        },
         "chipsLost": {
           "description": "Wire field `chips_lost`.",
           "allOf": [
@@ -361,7 +377,9 @@
         "showdownsPlayed",
         "showdownsWon",
         "chipsWon",
-        "chipsLost"
+        "chipsLost",
+        "biggestWin",
+        "biggestLoss"
       ]
     },
     "LobbySnapshot": {
@@ -1169,6 +1187,27 @@
           "additionalProperties": false,
           "required": [
             "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Custom`.",
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "description": "Wire field `seconds`.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "seconds"
           ]
         }
       ]

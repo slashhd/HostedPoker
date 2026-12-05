@@ -1,5 +1,6 @@
 //! Version-one client messages. Public IDs never select the acting principal.
 
+pub mod access;
 pub mod counts;
 pub mod lobby;
 pub mod rest;
@@ -32,10 +33,11 @@ wire_enum!(ClientMessage, "Strict v1 commands; session authorization supplies id
     LeaveRoom { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
     Rebuy { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, amount: ChipAmount },
     Start { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
+    SkipResult { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, hand_id: HandId },
     Pause { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
     Resume { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
     Close { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId },
-    UpdateSettings { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, settings: RoomSettings },
+    UpdateSettings { protocol_version: ProtocolVersion, command_id: CommandId, room_id: RoomId, incarnation_id: IncarnationId, settings: RoomSettings, #[serde(default, skip_serializing_if = "Option::is_none")] #[ts(optional)] access: Option<access::RoomAccessUpdate> },
 });
 
 /// Parses an untrusted JSON frame, with major-version rejection before dispatch.

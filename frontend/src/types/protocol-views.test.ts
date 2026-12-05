@@ -14,10 +14,20 @@ describe("safe server projections", () => {
         recipient: { ownCards: ["As", "Kh"] },
         seats: [{ stack: "9007199254740993" }],
         revision: "18446744073709551615",
+        potInventory: [{ denomination: "5", count: 2 }],
         showdownReveals: [],
       },
     });
   });
+
+  it.each([undefined, [{ denomination: 5, count: 2 }], [{ denomination: "5", count: -2 }]])(
+    "rejects missing or malformed physical pot inventory %j",
+    (potInventory) => {
+      const input = { ...message, snapshot: { ...snapshot, potInventory } };
+
+      expect(() => parseServerMessage(input)).toThrow(ProtocolValidationError);
+    },
+  );
 
   it.each(["deck", "seed", "burns", "pendingOutcome"])(
     "rejects authoritative state when snapshot contains %s",

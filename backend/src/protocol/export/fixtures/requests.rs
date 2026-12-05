@@ -83,6 +83,13 @@ pub(super) fn fixtures(
             room_id,
             incarnation_id,
         },
+        ClientMessage::SkipResult {
+            protocol_version: V1,
+            command_id,
+            room_id,
+            incarnation_id,
+            hand_id,
+        },
         ClientMessage::Pause {
             protocol_version: V1,
             command_id,
@@ -102,6 +109,7 @@ pub(super) fn fixtures(
             incarnation_id,
         },
         ClientMessage::UpdateSettings {
+            access: None,
             protocol_version: V1,
             command_id,
             room_id,
@@ -128,6 +136,7 @@ pub(super) fn fixtures(
             protocol_version: V1,
         },
         RestRequest::CreateRoom {
+            hidden: None,
             protocol_version: V1,
             command_id,
             settings,
@@ -145,7 +154,7 @@ pub(super) fn fixtures(
             command_id,
             code: "ABCD2345".into(),
             password: None,
-            buy_in: amount,
+            buy_in: Some(amount),
         },
     ];
     Ok((client, rest))

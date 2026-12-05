@@ -7,8 +7,8 @@ use crate::{
             scalars::{ChipAmount, Counter, NetDelta, Revision, UnixMillis},
             settings::{ChipMode, ChipSelection, RoomSettings, TurnTimer},
             views::{
-                CommittedResult, LegalAction, LobbySnapshot, Phase, PlayerResult, PotView,
-                RecipientView, RoomSnapshot, SeatStatus, SeatView, SettlementStatus,
+                BlindSeats, CommittedResult, LegalAction, LobbySnapshot, Phase, PlayerResult,
+                PotView, RecipientView, RoomSnapshot, SeatStatus, SeatView, SettlementStatus,
                 ShowdownReveal, TurnView, VisibleCard,
             },
         },
@@ -37,6 +37,7 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
     let command_id = ids::CommandId::from_uuid(uuid::Uuid::from_u128(6)).into();
     let amount = ChipAmount(money::ChipAmount::new(9_007_199_254_740_993)?);
     let zero = ChipAmount(money::ChipAmount::ZERO);
+    let ten: ChipAmount = money::ChipAmount::new(10)?.into();
     let revision = Revision(money::Revision::new(u64::MAX));
     let server_time = UnixMillis(money::Counter::new(1_800_000_000_000));
     let settings = RoomSettings {
@@ -60,6 +61,11 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
         count: ChipCount::try_from(20)?,
     }];
     let snapshot = RoomSnapshot {
+        access: crate::protocol::dto::access::RoomAccess {
+            code: "ABCD2345".into(),
+            hidden: false,
+            locked: false,
+        },
         room_id,
         incarnation_id,
         revision,
@@ -73,17 +79,25 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
             connected: true,
             status: SeatStatus::Active {},
             stack: amount,
-            street_commitment: zero,
-            hand_commitment: zero,
+            street_commitment: ten,
+            hand_commitment: ten,
             inventory: Some(selection),
         }],
         board: vec![],
         pots: vec![PotView {
-            amount: zero,
+            amount: ten,
             eligible_player_ids: vec![player],
         }],
+        pot_inventory: Some(vec![ChipSelection {
+            denomination: money::ChipAmount::new(5)?.into(),
+            count: ChipCount::try_from(2)?,
+        }]),
         phase: Phase::Preflop {},
         hand_id: Some(hand_id),
+        blinds: Some(BlindSeats {
+            small: SeatIndex::try_from(0)?,
+            big: SeatIndex::try_from(1)?,
+        }),
         turn: Some(TurnView {
             turn_id,
             player_id: player,
@@ -101,6 +115,7 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
         showdown_reveals: vec![],
         settlement: SettlementStatus::None {},
         last_result: None,
+        result_hold: None,
         movements: vec![],
     };
     let lobby = LobbySnapshot {
@@ -167,11 +182,20 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
     ];
     let completed = RoomSnapshot {
         phase: Phase::ResultDisplay {},
+        pot_inventory: None,
         turn: None,
         settlement: SettlementStatus::Committed { hand_id },
+        result_hold: Some(crate::protocol::dto::views::ResultHoldView {
+            hand_id,
+            deadline: server_time,
+            required_votes: 1.try_into()?,
+            voted_player_ids: vec![],
+            can_vote: true,
+        }),
         showdown_reveals: vec![ShowdownReveal {
             player_id: player,
             cards,
+            category: crate::protocol::dto::views::HandCategory::Pair {},
         }],
         last_result: Some(CommittedResult {
             hand_id,
@@ -217,6 +241,8 @@ pub fn fixtures() -> Result<Fixtures, ExportError> {
                     showdowns_won: Counter(money::Counter::new(0)),
                     chips_won: Counter(money::Counter::new(9_007_199_254_740_993)),
                     chips_lost: Counter(money::Counter::new(0)),
+                    biggest_win: Counter(money::Counter::new(9_007_199_254_740_993)),
+                    biggest_loss: Counter(money::Counter::new(0)),
                 },
             },
             RestResponse::Rooms {

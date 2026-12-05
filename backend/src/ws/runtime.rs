@@ -1,9 +1,16 @@
 //! Owned production room tasks and prepared solver attachment.
 
+pub(super) mod durable;
+#[cfg(test)]
+mod durable_tests;
 #[cfg(test)]
 mod failure_tests;
 mod ownership;
+#[cfg(test)]
+mod result_hold_tests;
 mod settings;
+#[cfg(test)]
+mod settings_deferred_close_race;
 mod settings_jobs;
 #[cfg(test)]
 mod settings_jobs_tests;
@@ -57,6 +64,48 @@ pub enum RuntimeError {
     /// All 128 ownership slots are occupied, including pending settlements.
     #[error("room runtime capacity exhausted")]
     Full,
+    /// Completed hands remain without an exact definite durable receipt.
+    #[error("{} completed hands remain unresolved", .0.len())]
+    Unresolved(Vec<Arc<crate::db::hands::FrozenHand>>),
+    /// Completed outcomes could not be frozen; includes any other unresolved frozen hands.
+    #[error("{} completed outcomes could not be frozen; {} frozen hands remain unresolved", outcomes.len(), frozen.len())]
+    UnresolvedUnfrozen {
+        /// Exact room and outcome identities whose freezing failed.
+        outcomes: Vec<UnfrozenCompletion>,
+        /// Frozen completions also awaiting definite receipts.
+        frozen: Vec<Arc<crate::db::hands::FrozenHand>>,
+    },
+    /// Preparation was interrupted before an exact outcome existed.
+    #[error("{} hands remain in settlement preparation", hands.len())]
+    UnresolvedPlanning {
+        /// Terminal hands whose engine-owned preparation did not finish.
+        hands: Vec<PlanningHand>,
+        /// Other completed outcomes awaiting freezing.
+        outcomes: Vec<UnfrozenCompletion>,
+        /// Other frozen completions awaiting definite receipts.
+        frozen: Vec<Arc<crate::db::hands::FrozenHand>>,
+    },
+    /// The fixed graceful drain window elapsed; durability is not confirmed.
+    #[error("room settlement drain exceeded 30 seconds; durability is unconfirmed")]
+    DrainTimeout,
+}
+
+/// Identity retained when a completed outcome cannot yet be frozen for persistence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnfrozenCompletion {
+    /// Room identity, including its incarnation.
+    pub room: super::RoomIdentity,
+    /// Completed hand and settlement revision.
+    pub outcome: crate::engine::outcome::OutcomeIdentity,
+}
+
+/// Identity retained before a settlement payload and its hash exist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlanningHand {
+    /// Exact room incarnation owning the work.
+    pub room: super::RoomIdentity,
+    /// Terminal hand retained by the engine's planner.
+    pub hand: crate::engine::ids::HandId,
 }
 
 /// Successful admission plus the live typed actor command destination.
@@ -82,6 +131,7 @@ pub struct RoomService {
 pub struct RoomRuntime {
     state: Arc<Mutex<State>>,
     slots: Arc<Semaphore>,
+    durable_worker: Option<durable::Worker>,
 }
 
 impl RoomRuntime {
@@ -98,15 +148,27 @@ impl RoomRuntime {
     /// Uses the application's existing registry, database and authentication fence.
     #[must_use]
     pub fn start(registry: RoomRegistry) -> (RoomService, Self) {
-        let state = Arc::new(Mutex::new(State::default()));
-        let slots = Arc::new(Semaphore::new(128));
+        Self::start_owned(registry, State::default(), None)
+    }
+
+    fn start_owned(
+        registry: RoomRegistry,
+        state: State,
+        durable_worker: Option<durable::Worker>,
+    ) -> (RoomService, Self) {
+        let state = Arc::new(Mutex::new(state));
+        let slots = Arc::new(Semaphore::new(durable::CAPACITY));
         (
             RoomService {
                 registry,
                 state: Arc::downgrade(&state),
                 slots: Arc::clone(&slots),
             },
-            Self { state, slots },
+            Self {
+                state,
+                slots,
+                durable_worker,
+            },
         )
     }
 
@@ -165,7 +227,6 @@ impl RoomService {
             move |settings, grants| NlheGame::new(settings, grants, solver),
             Arc::new(TokioClock),
         )?;
-        actor.enable_transport::<NlheTransport>(&handle)?;
         let mut state = state.lock().map_err(|_| RuntimeError::Stopped)?;
         if self.slots.is_closed() {
             return Err(RuntimeError::Stopped);
@@ -173,6 +234,18 @@ impl RoomService {
         if state.tasks.len() >= 128 {
             return Err(RuntimeError::Full);
         }
+        if let Some(durable) = &state.durable {
+            actor.completion_ledger = Some(Arc::clone(&durable.ledger));
+            actor.enable_durable_settlements(
+                durable
+                    .sender
+                    .as_ref()
+                    .ok_or(RuntimeError::Stopped)?
+                    .clone(),
+                Arc::clone(&durable.clock),
+            );
+        }
+        actor.enable_transport::<NlheTransport>(&handle)?;
         let task_retirement = Retirement::new(self.registry.clone(), &admission.handle);
         #[cfg(test)]
         {

@@ -6,7 +6,7 @@ use crate::{
         traits::GameEngine,
     },
     ws::{
-        commands::{ActionContext, ActorError, Message, SystemCommand},
+        commands::{ActionContext, ActorError, DepartureRequest, Message, SystemCommand},
         delivery::Delivery,
         ownership::OwnerState,
     },
@@ -77,10 +77,11 @@ async fn pending_intent_rejects_controls_and_preserves_wrong_receipt_outcome() -
         ));
     }
     let (reply, receiver) = oneshot::channel();
-    fixture.actor.dispatch(Message::Depart {
+    fixture.actor.dispatch(Message::Depart(DepartureRequest {
         session: session.clone(),
+        seal: None,
         reply,
-    })?;
+    }))?;
     assert!(matches!(receiver.await?, Err(ActorError::Closed)));
     let request = fixture.settlements.try_recv()?;
     assert!(request.acknowledge(OutcomeIdentity::new(

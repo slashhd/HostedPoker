@@ -1,15 +1,17 @@
-//! Atomic hand starts and next-hand room membership, without an engine stub.
+//! Hand lifecycle, seating, and committed table state.
 
 mod completion;
 mod hand;
+mod rebuy;
 pub use hand::{HandPlayer, HandState};
+pub use rebuy::RebuyError;
 
 use super::{
     betting::{BettingError, BettingRound, progress},
     deal::Deal,
     deck::{Deck, DeckError},
     seating::{Availability, Positions, SeatIndex, SeatedPlayer, SeatingError},
-    settlement::{PreparedOutcome, SettlementError},
+    settlement::{PreparedOutcome, SettlementError, SettlementPlan, TerminalPreparation},
 };
 use crate::engine::{
     chips::{ChangeTable, ChipConfig, ChipError},
@@ -82,7 +84,7 @@ pub enum StartError {
     Settlement(#[from] SettlementError),
 }
 
-/// Synchronous table foundation, not yet a `GameEngine` implementation.
+/// Synchronous table state used by the room's poker engine.
 ///
 /// During play, `hand` owns authoritative balances. `seats` retains admission /
 /// next-hand metadata, not a second spendable balance. Exact-identity commit
@@ -95,6 +97,8 @@ pub struct NlheState {
     pub(super) previous: Option<Positions>,
     pub(super) lifecycle: HandLifecycle<PreparedOutcome>,
     pub(super) last_result: Option<super::view::CommittedResult>,
+    pub(super) sliced_settlement: bool,
+    pub(super) settlement_plan: Option<Box<SettlementPlan>>,
 }
 
 impl NlheState {
@@ -109,6 +113,8 @@ impl NlheState {
             previous,
             lifecycle: HandLifecycle::default(),
             last_result: None,
+            sliced_settlement: false,
+            settlement_plan: None,
         }
     }
 
@@ -231,7 +237,7 @@ impl NlheState {
             Deck::with_entropy(entropy)?,
             &positions.dealing_order(&active),
         )?;
-        let betting = BettingRound::new(self.config.bounds().big_blind, positions.big_blind());
+        let betting = BettingRound::new(self.config.bounds().big_blind, positions);
         let mut hand = HandState {
             snapshot,
             positions,
@@ -241,13 +247,20 @@ impl NlheState {
         };
         let players = hand.players.clone();
         progress(&mut hand, players, betting)?;
-        let outcome = PreparedOutcome::at_terminal(&hand, preparation.solvers)?;
+        let terminal =
+            TerminalPreparation::at_terminal(&hand, preparation.solvers, self.sliced_settlement)?;
         let mut lifecycle = HandLifecycle::default();
         lifecycle.start(hand.snapshot.clone())?;
-        if let Some(outcome) = outcome {
-            lifecycle.resolve(outcome)?;
-        }
+        let plan = match terminal {
+            Some(TerminalPreparation::Ready(outcome)) => {
+                lifecycle.resolve(outcome)?;
+                None
+            }
+            Some(TerminalPreparation::Planning(plan)) => Some(plan),
+            None => None,
+        };
         self.lifecycle = lifecycle;
+        self.settlement_plan = plan;
         self.hand = Some(hand);
         Ok(())
     }

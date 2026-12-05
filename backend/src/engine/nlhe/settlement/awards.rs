@@ -10,6 +10,7 @@ use crate::engine::{
     },
     settlement::Settlement,
 };
+use std::num::NonZeroU64;
 
 pub(super) fn distribute(
     hand: &HandState,
@@ -33,12 +34,12 @@ pub(super) fn distribute(
             }
             ContributionLayer::Pot(pot) => {
                 let winners = winners(hand, &pot, &ranked)?;
-                let count = u64::try_from(winners.len()).map_err(|_| MoneyError::OutOfRange)?;
-                if count == 0 {
-                    return Err(SettlementError::InvalidTerminal);
-                }
-                let share = pot.amount().value() / count;
-                let remainder = pot.amount().value() % count;
+                let count = NonZeroU64::new(
+                    u64::try_from(winners.len()).map_err(|_| MoneyError::OutOfRange)?,
+                )
+                .ok_or(SettlementError::InvalidTerminal)?;
+                let share = pot.amount().value() / count.get();
+                let remainder = pot.amount().value() % count.get();
                 for (order, index) in winners.into_iter().enumerate() {
                     let extra = u64::from(
                         u64::try_from(order).map_err(|_| MoneyError::OutOfRange)? < remainder,

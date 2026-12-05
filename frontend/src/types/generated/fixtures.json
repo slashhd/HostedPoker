@@ -71,6 +71,14 @@
       "incarnationId": "00000000-0000-0000-0000-000000000003"
     },
     {
+      "type": "skip_result",
+      "protocolVersion": 1,
+      "commandId": "00000000-0000-0000-0000-000000000006",
+      "roomId": "00000000-0000-0000-0000-000000000002",
+      "incarnationId": "00000000-0000-0000-0000-000000000003",
+      "handId": "00000000-0000-0000-0000-000000000004"
+    },
+    {
       "type": "pause",
       "protocolVersion": 1,
       "commandId": "00000000-0000-0000-0000-000000000006",
@@ -167,6 +175,11 @@
           },
           "visualsEnabled": true
         },
+        "access": {
+          "code": "ABCD2345",
+          "hidden": false,
+          "locked": false
+        },
         "adminId": "00000000-0000-0000-0000-000000000001",
         "seats": [
           {
@@ -179,8 +192,8 @@
               "type": "active"
             },
             "stack": "9007199254740993",
-            "streetCommitment": "0",
-            "handCommitment": "0",
+            "streetCommitment": "10",
+            "handCommitment": "10",
             "inventory": [
               {
                 "denomination": "1",
@@ -192,7 +205,7 @@
         "board": [],
         "pots": [
           {
-            "amount": "0",
+            "amount": "10",
             "eligiblePlayerIds": [
               "00000000-0000-0000-0000-000000000001"
             ]
@@ -201,7 +214,17 @@
         "phase": {
           "type": "preflop"
         },
+        "potInventory": [
+          {
+            "denomination": "5",
+            "count": 2
+          }
+        ],
         "handId": "00000000-0000-0000-0000-000000000004",
+        "blinds": {
+          "small": 0,
+          "big": 1
+        },
         "turn": {
           "turnId": "00000000-0000-0000-0000-000000000005",
           "playerId": "00000000-0000-0000-0000-000000000001",
@@ -227,7 +250,8 @@
           "type": "none"
         },
         "lastResult": null,
-        "movements": []
+        "movements": [],
+        "resultHold": null
       }
     },
     {
@@ -254,6 +278,11 @@
           },
           "visualsEnabled": true
         },
+        "access": {
+          "code": "ABCD2345",
+          "hidden": false,
+          "locked": false
+        },
         "adminId": "00000000-0000-0000-0000-000000000001",
         "seats": [
           {
@@ -266,8 +295,8 @@
               "type": "active"
             },
             "stack": "9007199254740993",
-            "streetCommitment": "0",
-            "handCommitment": "0",
+            "streetCommitment": "10",
+            "handCommitment": "10",
             "inventory": [
               {
                 "denomination": "1",
@@ -279,7 +308,7 @@
         "board": [],
         "pots": [
           {
-            "amount": "0",
+            "amount": "10",
             "eligiblePlayerIds": [
               "00000000-0000-0000-0000-000000000001"
             ]
@@ -288,7 +317,17 @@
         "phase": {
           "type": "preflop"
         },
+        "potInventory": [
+          {
+            "denomination": "5",
+            "count": 2
+          }
+        ],
         "handId": "00000000-0000-0000-0000-000000000004",
+        "blinds": {
+          "small": 0,
+          "big": 1
+        },
         "turn": {
           "turnId": "00000000-0000-0000-0000-000000000005",
           "playerId": "00000000-0000-0000-0000-000000000001",
@@ -314,7 +353,8 @@
           "type": "none"
         },
         "lastResult": null,
-        "movements": []
+        "movements": [],
+        "resultHold": null
       }
     },
     {
@@ -377,6 +417,11 @@
           },
           "visualsEnabled": true
         },
+        "access": {
+          "code": "ABCD2345",
+          "hidden": false,
+          "locked": false
+        },
         "adminId": "00000000-0000-0000-0000-000000000001",
         "seats": [
           {
@@ -389,8 +434,8 @@
               "type": "active"
             },
             "stack": "9007199254740993",
-            "streetCommitment": "0",
-            "handCommitment": "0",
+            "streetCommitment": "10",
+            "handCommitment": "10",
             "inventory": [
               {
                 "denomination": "1",
@@ -402,7 +447,7 @@
         "board": [],
         "pots": [
           {
-            "amount": "0",
+            "amount": "10",
             "eligiblePlayerIds": [
               "00000000-0000-0000-0000-000000000001"
             ]
@@ -411,7 +456,12 @@
         "phase": {
           "type": "result_display"
         },
+        "potInventory": null,
         "handId": "00000000-0000-0000-0000-000000000004",
+        "blinds": {
+          "small": 0,
+          "big": 1
+        },
         "turn": null,
         "serverTime": "1800000000000",
         "recipient": {
@@ -434,7 +484,10 @@
             "cards": [
               "As",
               "Kh"
-            ]
+            ],
+            "category": {
+              "type": "pair"
+            }
           }
         ],
         "settlement": {
@@ -453,7 +506,14 @@
             }
           ]
         },
-        "movements": []
+        "movements": [],
+        "resultHold": {
+          "handId": "00000000-0000-0000-0000-000000000004",
+          "deadline": "1800000000000",
+          "requiredVotes": 1,
+          "votedPlayerIds": [],
+          "canVote": true
+        }
       }
     },
     {
@@ -480,6 +540,11 @@
           },
           "visualsEnabled": true
         },
+        "access": {
+          "code": "ABCD2345",
+          "hidden": false,
+          "locked": false
+        },
         "adminId": "00000000-0000-0000-0000-000000000001",
         "seats": [
           {
@@ -492,8 +557,8 @@
               "type": "active"
             },
             "stack": "9007199254740993",
-            "streetCommitment": "0",
-            "handCommitment": "0",
+            "streetCommitment": "10",
+            "handCommitment": "10",
             "inventory": [
               {
                 "denomination": "1",
@@ -505,7 +570,7 @@
         "board": [],
         "pots": [
           {
-            "amount": "0",
+            "amount": "10",
             "eligiblePlayerIds": [
               "00000000-0000-0000-0000-000000000001"
             ]
@@ -514,7 +579,17 @@
         "phase": {
           "type": "preflop"
         },
+        "potInventory": [
+          {
+            "denomination": "5",
+            "count": 2
+          }
+        ],
         "handId": "00000000-0000-0000-0000-000000000004",
+        "blinds": {
+          "small": 0,
+          "big": 1
+        },
         "turn": {
           "turnId": "00000000-0000-0000-0000-000000000005",
           "playerId": "00000000-0000-0000-0000-000000000001",
@@ -540,7 +615,8 @@
           "type": "none"
         },
         "lastResult": null,
-        "movements": []
+        "movements": [],
+        "resultHold": null
       }
     }
   ],
@@ -625,7 +701,9 @@
         "showdownsPlayed": "1",
         "showdownsWon": "0",
         "chipsWon": "9007199254740993",
-        "chipsLost": "0"
+        "chipsLost": "0",
+        "biggestWin": "9007199254740993",
+        "biggestLoss": "0"
       }
     },
     {

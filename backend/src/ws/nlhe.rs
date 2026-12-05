@@ -1,20 +1,23 @@
 //! NLHE's typed synchronous room bridge. Generic orchestration knows no poker rules.
 
+#[cfg(test)]
+mod rebuy_tests;
+mod room_game;
+
 use super::{
     commands::ActorError,
-    game::{RoomGame, SeatBalance, SeatGrant},
+    game::{RoomGame, SeatGrant},
     settings::RoomSettings,
 };
 use crate::engine::{
     chips::{ChangeTable, CirculatingCap, CustomSolverLease},
     errors::EngineError,
-    ids::{HandId, PlayerId},
+    ids::PlayerId,
     nlhe::{
-        betting::{Action, ActionRequest, BettingPhase, LegalActions},
-        seating::{Availability, SeatIndex, SeatedPlayer},
+        betting::{Action, ActionRequest, LegalActions},
         settlement::PreparedOutcome,
         state::{HandPreparation, NlheState},
-        view::{PlayerView, ViewPhase},
+        view::PlayerView,
     },
     outcome::OutcomeIdentity,
     participants::HandStart,
@@ -36,7 +39,6 @@ pub struct NlheGame {
     state: NlheState,
     solvers: Vec<ChangeTable>,
     custom_solver: Option<CustomSolverLease>,
-    custom: bool,
 }
 
 impl NlheGame {
@@ -57,11 +59,19 @@ impl NlheGame {
                 return Err(EngineError::IllegalAction.into());
             }
         }
+        let solvers = if settings.visuals() && custom_solver.is_none() {
+            let cap = CirculatingCap::new(1_000_000).map_err(|_| EngineError::IllegalAction)?;
+            vec![
+                ChangeTable::automatic(settings.bounds().maximum.value(), cap)
+                    .map_err(|_| EngineError::IllegalAction)?,
+            ]
+        } else {
+            Vec::new()
+        };
         let mut engine = Self {
             state: NlheState::new(settings.seats(), settings.chips.clone(), None),
-            solvers: Vec::new(),
+            solvers,
             custom_solver,
-            custom: settings.custom.is_some(),
         };
         for grant in grants {
             engine.admit(grant.clone())?;
@@ -138,122 +148,6 @@ impl GameEngine for NlheGame {
 
     fn commit_outcome(&mut self, identity: OutcomeIdentity) -> Result<(), EngineError> {
         self.state.commit_outcome(identity)
-    }
-}
-
-impl RoomGame for NlheGame {
-    fn public_phase(&self) -> crate::protocol::dto::views::Phase {
-        crate::protocol::nlhe::public_phase(self.state.public_phase())
-    }
-
-    fn admit(&mut self, grant: SeatGrant) -> Result<(), EngineError> {
-        let seat =
-            SeatIndex::new(usize::try_from(grant.index).map_err(|_| EngineError::IllegalAction)?)
-                .map_err(|_| EngineError::IllegalAction)?;
-        if self
-            .state
-            .seats()
-            .get(seat.value())
-            .is_none_or(Option::is_some)
-        {
-            return Err(EngineError::IllegalAction);
-        }
-        if let Some(inventory) = &grant.inventory
-            && !self.solver_tables().any(|solver| {
-                solver.denominations() == inventory.denominations()
-                    && solver.cap().value() >= 1_000_000
-            })
-        {
-            if self.custom {
-                return Err(EngineError::IllegalAction);
-            }
-            self.solvers.push(
-                ChangeTable::automatic(
-                    grant.participant.starting_stack().value(),
-                    CirculatingCap::new(1_000_000).map_err(|_| EngineError::IllegalAction)?,
-                )
-                .map_err(|_| EngineError::IllegalAction)?,
-            );
-        }
-        let player = SeatedPlayer::new(grant.participant, grant.inventory, Availability::Ready)
-            .map_err(|_| EngineError::IllegalAction)?;
-        self.state
-            .set_seat(seat, Some(player))
-            .map_err(|_| EngineError::IllegalAction)
-    }
-
-    fn release(&mut self, player: PlayerId) -> Result<SeatBalance, EngineError> {
-        match self.state.public_phase() {
-            ViewPhase::Waiting | ViewPhase::ResultDisplay => {}
-            ViewPhase::Playing(_) | ViewPhase::Settling => return Err(EngineError::HandInProgress),
-        }
-        let index = self
-            .state
-            .seats()
-            .iter()
-            .position(|seat| {
-                seat.as_ref()
-                    .is_some_and(|seat| seat.participant().player_id() == player)
-            })
-            .ok_or(EngineError::UnknownParticipant(player))?;
-        let balance = self.balance(player)?;
-        let seat = SeatIndex::new(index).map_err(|_| EngineError::IllegalAction)?;
-        self.state
-            .set_seat(seat, None)
-            .map_err(|_| EngineError::IllegalAction)?;
-        Ok(balance)
-    }
-
-    fn prepare_start(&self, hand: HandId) -> Result<HandStart, EngineError> {
-        if self.state.hand().is_some() && self.state.committed_outcome().is_none() {
-            return Err(EngineError::HandInProgress);
-        }
-        HandStart::new(
-            hand,
-            self.state
-                .seats()
-                .iter()
-                .flatten()
-                .filter(|player| player.eligible())
-                .map(SeatedPlayer::participant)
-                .collect(),
-        )
-    }
-
-    fn current_actor(&self) -> Option<PlayerId> {
-        let hand = self.state.hand()?;
-        match hand.betting().phase() {
-            BettingPhase::Acting(seat) => hand
-                .players()
-                .iter()
-                .find(|player| player.seat() == seat)
-                .map(|player| player.participant().player_id()),
-            BettingPhase::Complete(_) => None,
-        }
-    }
-
-    fn timeout_action(legal: LegalActions) -> NlheAction {
-        NlheAction {
-            action: if legal.can_check {
-                Action::Check
-            } else {
-                Action::Fold
-            },
-            selection: None,
-        }
-    }
-
-    fn balance(&self, player: PlayerId) -> Result<SeatBalance, EngineError> {
-        let view = self.project_for(player)?;
-        let seat = view
-            .seats
-            .into_iter()
-            .find(|seat| seat.player_id == player)
-            .ok_or(EngineError::UnknownParticipant(player))?;
-        Ok(SeatBalance {
-            stack: seat.stack,
-            inventory: seat.inventory,
-        })
     }
 }
 

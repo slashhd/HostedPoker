@@ -37,6 +37,7 @@ async fn exhausted_creation_budget_rejects_custom_room_before_busy_solver() -> R
     let mut input = RoomSettingsInput::defaults("Limited custom")?;
     input.custom = Some(vec![(1, 0), (3, 0), (4, 500)]);
     let request = CreateRoom {
+        hidden: false,
         settings: RoomSettings::parse(input)?,
         password: None,
     };

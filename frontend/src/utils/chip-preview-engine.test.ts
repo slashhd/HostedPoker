@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PreviewEngine } from "./chip-preview-engine";
 import { parsePreviewReply } from "./chip-preview-protocol";
+import fixtures from "./fixtures/chips.json";
 import { ChipError } from "./money";
 
 const change = {
@@ -11,6 +12,53 @@ const change = {
   solver: { type: "custom", values: ["1", "3", "4"] },
 } as const;
 describe("preview boundary", () => {
+  it.each(fixtures.transfers)(
+    "matches Rust owned-chip transfer for $values, debit $debit and selection $selection",
+    (fixture) => {
+      const engine = new PreviewEngine();
+      const request = {
+        type: "physical",
+        id: 1,
+        cap: fixture.cap,
+        solver: { type: "custom", values: fixture.values },
+        counts: fixture.counts,
+        payment:
+          fixture.selection === null
+            ? { type: "automatic", debit: fixture.debit }
+            : { type: "manual", debit: fixture.debit, counts: fixture.selection },
+      };
+      const original = structuredClone(request);
+
+      const result = engine.evaluate(request);
+
+      expect(result).toMatchObject({
+        type: "preview",
+        counts: fixture.result.ok.counts,
+        value: fixture.result.ok.value,
+      });
+      expect(request).toEqual(original);
+    },
+  );
+  it("returns untouched holdings plus only necessary change for physical automatic payment", () => {
+    const engine = new PreviewEngine();
+
+    const result = engine.evaluate({
+      type: "physical",
+      id: 3,
+      cap: "100",
+      solver: change.solver,
+      counts: [0, 0, 3],
+      payment: { type: "automatic", debit: "6" },
+    });
+
+    expect(result).toEqual({
+      type: "preview",
+      id: 3,
+      counts: [2, 0, 1],
+      value: "6",
+      stats: { entries: 1, builds: 1, bytes: 404 },
+    });
+  });
   it.each([
     { ...change, cap: "1000001" },
     { ...change, cap: "0" },

@@ -134,6 +134,10 @@ async fn maximum_and_above_javascript_integer_amounts_survive_reopen() -> TestRe
             .ok_or("missing loser")?;
         assert_eq!(winner.chips_won, amount);
         assert_eq!(loser.chips_lost, amount);
+        assert_eq!(winner.biggest_win, amount);
+        assert_eq!(winner.biggest_loss, ChipAmount::ZERO);
+        assert_eq!(loser.biggest_win, ChipAmount::ZERO);
+        assert_eq!(loser.biggest_loss, amount);
         assert_eq!(loser.showdowns_played.value(), 1);
         assert_eq!(loser.showdowns_won.value(), 0);
         reopened.pool().close().await;

@@ -104,18 +104,22 @@ impl TransportAdapter<NlheGame> for NlheTransport {
             incarnation_id: snapshot.room.incarnation_id.into(),
             revision: snapshot.revision.into(),
             settings: settings(&facts.settings)?,
+            access: facts.access.clone(),
             admin_id: facts.admin.into(),
             seats: view.seats,
             board: view.board,
             pots: view.pots,
+            pot_inventory: view.pot_inventory,
             phase: view.phase,
             hand_id: view.hand_id,
+            blinds: view.blinds,
             turn,
             server_time,
             recipient: view.recipient,
             showdown_reveals: view.showdown_reveals,
             settlement: view.settlement,
             last_result: view.last_result,
+            result_hold: None,
             movements: Vec::new(),
         })
     }
@@ -163,7 +167,7 @@ pub(super) fn settings(
         15 => TurnTimer::Seconds15 {},
         30 => TurnTimer::Seconds30 {},
         60 => TurnTimer::Seconds60 {},
-        _ => return Err(ActorError::Invariant),
+        seconds => TurnTimer::Custom { seconds },
     };
     Ok(settings::RoomSettings {
         name: room.name().to_owned(),

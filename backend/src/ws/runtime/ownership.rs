@@ -68,6 +68,7 @@ impl Entry {
 
 #[derive(Debug, Default)]
 pub(super) struct State {
+    pub durable: Option<super::durable::Durable>,
     #[cfg(test)]
     pub probe: Option<std::sync::Arc<super::settings_test_probe::Probe>>,
     pub settings_jobs: Vec<super::settings_jobs::SettingsJob>,
@@ -80,8 +81,19 @@ impl State {
         while let Some(result) = self.tasks.try_join_next() {
             result??;
         }
-        self.entries
-            .retain(|entry| !entry.abort.is_finished() || !entry.settlements.is_empty());
+        let ledger = self
+            .durable
+            .as_ref()
+            .map(|durable| durable.ledger.lock())
+            .transpose()
+            .map_err(|_| RuntimeError::Stopped)?;
+        self.entries.retain(|entry| {
+            !entry.abort.is_finished()
+                || !entry.settlements.is_empty()
+                || ledger
+                    .as_ref()
+                    .is_some_and(|ledger| ledger.retains(entry.retirement.room.identity))
+        });
         Ok(())
     }
 }

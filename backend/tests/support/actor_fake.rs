@@ -1,6 +1,7 @@
 use super::backend;
 use backend::{
     engine::{
+        chips::ChipConfig,
         errors::EngineError,
         ids::{HandId, PlayerId},
         lifecycle::HandLifecycle,
@@ -8,14 +9,21 @@ use backend::{
         participants::HandStart,
         traits::GameEngine,
     },
-    protocol::adapter::RoomAdapter,
     ws::{
         commands::ActorError,
-        game::{RoomGame, SeatBalance, SeatGrant},
+        game::{HandDeparture, RoomGame, SeatBalance, SeatGrant},
         settings::RoomSettings,
     },
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[path = "actor_fake_adapter.rs"]
+mod adapter;
+#[path = "actor_fake_departure.rs"]
+mod departure;
+#[path = "actor_fake_rebuy.rs"]
+mod rebuy;
+pub use adapter::Adapter;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
@@ -31,16 +39,26 @@ pub struct View {
     pub committed: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct FakeGame {
+    chips: ChipConfig,
     seats: BTreeMap<PlayerId, SeatGrant>,
+    eligible: BTreeSet<PlayerId>,
+    departed: BTreeSet<PlayerId>,
     lifecycle: HandLifecycle<PendingOutcome>,
     steps: u32,
 }
 
 impl FakeGame {
-    pub fn new(_: &RoomSettings, grants: &[SeatGrant]) -> Result<Self, ActorError> {
-        let mut engine = Self::default();
+    pub fn new(settings: &RoomSettings, grants: &[SeatGrant]) -> Result<Self, ActorError> {
+        let mut engine = Self {
+            chips: settings.chip_config().clone(),
+            seats: BTreeMap::new(),
+            eligible: BTreeSet::new(),
+            departed: BTreeSet::new(),
+            lifecycle: HandLifecycle::default(),
+            steps: 0,
+        };
         for grant in grants {
             engine.admit(grant.clone())?;
         }
@@ -56,6 +74,7 @@ impl GameEngine for FakeGame {
 
     fn start_hand(&mut self, start: HandStart) -> Result<(), EngineError> {
         self.lifecycle.start(start)?;
+        self.departed.clear();
         self.steps = 0;
         Ok(())
     }
@@ -128,6 +147,7 @@ impl RoomGame for FakeGame {
             return Err(EngineError::DuplicatePlayer(player));
         }
         self.seats.insert(player, grant);
+        self.eligible.insert(player);
         Ok(())
     }
     fn release(&mut self, player: PlayerId) -> Result<SeatBalance, EngineError> {
@@ -136,12 +156,45 @@ impl RoomGame for FakeGame {
         }
         let balance = self.balance(player)?;
         self.seats.remove(&player);
+        self.eligible.remove(&player);
         Ok(balance)
     }
+    fn rebuy(
+        &mut self,
+        player: PlayerId,
+        amount: backend::engine::money::ChipAmount,
+    ) -> Result<(), EngineError> {
+        self.rebuy_seat(player, amount)
+    }
+    fn depart_hand(&mut self, player: PlayerId) -> Result<HandDeparture, EngineError> {
+        self.depart_seat(player)
+    }
+    fn is_sitting_out(&self, player: PlayerId) -> Result<bool, EngineError> {
+        self.balance(player)?;
+        Ok(!self.eligible.contains(&player))
+    }
+    fn set_sit_out(&mut self, player: PlayerId, sit_out: bool) -> Result<bool, EngineError> {
+        self.balance(player)?;
+        Ok(if sit_out {
+            self.eligible.remove(&player)
+        } else {
+            self.eligible.insert(player)
+        })
+    }
     fn prepare_start(&self, hand: HandId) -> Result<HandStart, EngineError> {
+        if self.lifecycle.playing().is_ok() || self.lifecycle.pending().is_some() {
+            return Err(EngineError::HandInProgress);
+        }
         HandStart::new(
             hand,
-            self.seats.values().map(|seat| seat.participant).collect(),
+            self.seats
+                .values()
+                .filter(|seat| {
+                    self.eligible.contains(&seat.participant.player_id())
+                        && seat.participant.starting_stack().value() > 0
+                })
+                .map(|seat| seat.participant)
+                .collect(),
         )
     }
     fn current_actor(&self) -> Option<PlayerId> {
@@ -149,7 +202,8 @@ impl RoomGame for FakeGame {
             .playing()
             .ok()?
             .participants()
-            .first()
+            .iter()
+            .find(|player| !self.departed.contains(&player.player_id()))
             .map(|player| player.player_id())
     }
     fn timeout_action((): ()) -> Action {
@@ -164,17 +218,5 @@ impl RoomGame for FakeGame {
             stack: seat.participant.starting_stack(),
             inventory: seat.inventory.clone(),
         })
-    }
-}
-
-pub struct Adapter;
-impl RoomAdapter<FakeGame> for Adapter {
-    type ClientAction = Action;
-    type ClientView = View;
-    fn decode_action(action: Action) -> Result<Action, EngineError> {
-        Ok(action)
-    }
-    fn encode_view(view: View) -> View {
-        view
     }
 }

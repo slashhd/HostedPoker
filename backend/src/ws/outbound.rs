@@ -140,6 +140,13 @@ impl OutboundQueue {
         self.pending.pop_front().map(|pending| pending.text)
     }
 
+    /// Prevents a new membership generation from coalescing away old queued frames.
+    pub(super) fn seal_pending(&mut self) {
+        for pending in &mut self.pending {
+            pending.ordinary = None;
+        }
+    }
+
     /// Stops admission while retaining pending messages for draining.
     pub const fn close(&mut self) {
         self.closed = true;

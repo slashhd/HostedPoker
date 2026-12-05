@@ -14,6 +14,8 @@ pub(super) struct SettingsWork {
     #[cfg(test)]
     pub probe: Option<Arc<super::settings_test_probe::Probe>>,
     pub settings: RoomSettings,
+    pub access: Option<crate::ws::access::AccessUpdate>,
+    pub runtime: tokio::runtime::Handle,
     pub result: oneshot::Sender<PreparedSettingsResult<NlheGame>>,
     pub gate: WorkerGate,
     pub lease: Arc<WireSettingsJobLease>,
@@ -57,11 +59,18 @@ impl SettingsWork {
                 .started
                 .store(true, std::sync::atomic::Ordering::Release);
         }
-        let result = prepare(
-            self.settings,
-            #[cfg(test)]
-            self.probe.as_deref(),
-        );
+        let access = match self.access {
+            Some(access) => self.runtime.block_on(access.prepare()).map(Some),
+            None => Ok(None),
+        };
+        let result = access.and_then(|access| {
+            prepare(
+                self.settings,
+                #[cfg(test)]
+                self.probe.as_deref(),
+            )
+            .map(|prepared| prepared.with_access(access))
+        });
         #[cfg(test)]
         if self
             .probe
@@ -88,6 +97,9 @@ fn prepare(
     settings: RoomSettings,
     #[cfg(test)] probe: Option<&super::settings_test_probe::Probe>,
 ) -> PreparedSettingsResult<NlheGame> {
+    if settings.custom.is_none() {
+        return Ok(immediate(settings));
+    }
     let work = SolverWork::acquire().map_err(|error| classify(&error))?;
     #[cfg(test)]
     if let Some(probe) = probe {

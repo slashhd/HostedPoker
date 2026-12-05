@@ -30,7 +30,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             Message::Close(session, reply) => {
                 drop(reply.send(self.request_close(&session, None)));
             }
-            Message::Depart { session, reply } => self.depart(&session, reply)?,
+            Message::Depart(request) => self.depart(request)?,
             Message::CheckSettings(session, reply) => {
                 drop(reply.send(self.check_settings(&session)));
             }
@@ -47,6 +47,13 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                         occupied: self.members.len(),
                         phase: self.public_phase(),
                         settings: self.settings.clone(),
+                        access: self
+                            .room
+                            .owner
+                            .lock()
+                            .map_err(|_| ActorError::Invariant)?
+                            .access
+                            .view(&self.room.code),
                     })
                 } else {
                     Err(crate::auth::AuthError::Session.into())
@@ -75,11 +82,28 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                 drop(reply.send(self.snapshot(&session)));
             }
             Message::Admit(request) => {
-                let result = self.admit_member(&request);
+                // select! readiness cannot choose the winner at the exact deadline.
+                // Serialize expiry before admission regardless of which branch woke us.
+                if let Some(deadline) = self.empty.deadline {
+                    self.expire_empty(deadline)?;
+                }
+                let result = match self.admit_member(&request) {
+                    Ok(admitted) => Ok(admitted),
+                    Err(super::actor_members::MemberAdmissionError::Rejected(error)) => Err(error),
+                    Err(super::actor_members::MemberAdmissionError::Fatal(error)) => {
+                        return Err(error);
+                    }
+                };
                 drop(request.reply.send(result));
             }
             Message::System(command) => self.system(command)?,
-            Message::Wire(request) => self.wire(request),
+            Message::Wire(request) => {
+                if let super::transport::Operation::LeaveRoom(seal) = request.operation {
+                    self.wire_leave(&request, seal)?;
+                } else {
+                    self.wire(request);
+                }
+            }
         }
         Ok(())
     }
@@ -87,10 +111,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn authorize(&self, session: &SessionLease) -> Result<PlayerId, ActorError> {
         let player = session.principal().player_id();
         if !session.is_valid()
-            || !self
-                .members
-                .get(&player)
-                .is_some_and(|member| member.lease.principal() == session.principal())
+            || !self.members.get(&player).is_some_and(|member| {
+                member.active && member.lease.principal() == session.principal()
+            })
         {
             return Err(ActorError::Forbidden);
         }
@@ -100,6 +123,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn start(&mut self, session: &SessionLease) -> Result<Revision, ActorError> {
         self.authorize_admin(session)?;
         self.check_start_control()?;
+        self.check_result_hold()?;
         let transition = self.prepare_transition()?;
         let hand = HandId::from_uuid(fresh_uuid()?);
         let start = self.engine.prepare_start(hand)?;
@@ -125,7 +149,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             self.system(SystemCommand::Timeout(turn))?;
             return Err(ActorError::Stale);
         }
-        if self.engine.pending_outcome().is_some() {
+        if self.settlement_unresolved() {
             return Err(ActorError::Settling);
         }
         let turn = self.turn.ok_or(ActorError::Stale)?;
@@ -140,6 +164,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
 
     pub(super) fn system(&mut self, command: SystemCommand) -> Result<(), ActorError> {
         match command {
+            SystemCommand::EmptyTimeout(notification) => self.expire_empty(notification)?,
             SystemCommand::Timeout(notification) => {
                 if self.turn != Some(notification) || self.clock.now() < notification.deadline {
                     return Ok(());
@@ -163,7 +188,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             room: self.room.identity,
             revision: self.revision,
             turn: self.turn,
-            settling: self.engine.pending_outcome().is_some(),
+            settling: self.settlement_unresolved(),
             phase: self.public_phase(),
             view: self.engine.project_for(player)?,
         })
@@ -190,6 +215,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         transition: Transition,
         kind: ChangeKind,
     ) -> Result<(), ActorError> {
+        self.retain_planning()?;
         self.revision = transition.revision;
         self.generation = transition.generation;
         self.turn = match self.engine.current_actor() {

@@ -122,6 +122,7 @@ async fn concurrent_same_room_rejoins_grant_once_at_exact_circulation_cap() -> T
         .create(
             fixture.context(&owner),
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(input)?,
                 password: None,
             },

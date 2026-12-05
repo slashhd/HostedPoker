@@ -21,7 +21,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn check_settings(&self, session: &SessionLease) -> Result<(), ActorError> {
         self.authorize_admin(session)?;
         self.check_close_intent()?;
-        if self.engine.pending_outcome().is_some() {
+        if self.settlement_unresolved() {
             return Err(ActorError::Settling);
         }
         if self.members.len() != 1
@@ -53,7 +53,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         self.check_settings(session)?;
         let player = session.principal().player_id();
         let member = self.members.get(&player).ok_or(ActorError::Invariant)?;
-        let (settings, factory) = prepared.into_parts();
+        let (settings, factory, access) = prepared.into_parts();
         if member.index >= settings.seats().value() {
             return Err(EngineError::IllegalAction.into());
         }
@@ -81,8 +81,11 @@ impl<Engine: RoomGame> RoomActor<Engine> {
             .revision
             .checked_next()
             .map_err(|_| ActorError::Invariant)?;
-        let engine = factory(&settings, std::slice::from_ref(&grant))?;
+        let sit_out = self.engine.is_sitting_out(player)?;
+        let mut engine = factory(&settings, std::slice::from_ref(&grant))?;
+        engine.set_sit_out(player, sit_out)?;
         if engine.pending_outcome().is_some()
+            || engine.settlement_planning()
             || engine.current_actor().is_some()
             || !matches!(engine.public_phase(), Phase::Waiting {})
         {
@@ -118,6 +121,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                     *published = seats;
                     *circulating = amount;
                     owner.settings = published_settings;
+                    if let Some(access) = access {
+                        owner.access.apply(access);
+                    }
                     previous
                 }
                 OwnerState::Lobby(_)

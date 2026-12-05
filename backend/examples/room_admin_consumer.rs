@@ -65,6 +65,7 @@ async fn consume() -> Result {
                 address,
             },
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(RoomSettingsInput::defaults("Admin consumer")?)?,
                 password: None,
             },

@@ -106,6 +106,7 @@ async fn numeric_buy_in_and_password_id_rejoin_keep_original_inventory() -> Test
         .create(
             fixture.context(&creator),
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(input)?,
                 password: Some(Password::room("room password")?),
             },

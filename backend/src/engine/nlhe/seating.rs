@@ -93,6 +93,12 @@ impl SeatedPlayer {
         self.inventory.as_ref()
     }
 
+    /// Explicit next-hand availability, independent of the current stack.
+    #[must_use]
+    pub const fn availability(&self) -> Availability {
+        self.availability
+    }
+
     /// Whether this seat may be dealt into the next hand.
     #[must_use]
     pub const fn eligible(&self) -> bool {
@@ -116,7 +122,6 @@ pub struct Positions {
     button: SeatIndex,
     small_blind: SeatIndex,
     big_blind: SeatIndex,
-    preflop_first: SeatIndex,
 }
 
 impl Positions {
@@ -147,16 +152,10 @@ impl Positions {
             let small_blind = next(button);
             (button, small_blind, next(small_blind))
         };
-        let preflop_first = if seats.len() == 2 {
-            button
-        } else {
-            next(big_blind)
-        };
         Ok(Self {
             button,
             small_blind,
             big_blind,
-            preflop_first,
         })
     }
 
@@ -175,19 +174,17 @@ impl Positions {
     pub const fn big_blind(self) -> SeatIndex {
         self.big_blind
     }
-    /// First positional preflop candidate; betting skips players unable to act.
+    /// First positional preflop candidate is the SB at every table size;
+    /// betting skips players unable to act.
     #[must_use]
     pub const fn preflop_first(self) -> SeatIndex {
-        self.preflop_first
+        self.small_blind
     }
-    /// First positional postflop candidate, left of the button.
+    /// First positional postflop candidate; the house rule starts with the SB,
+    /// including heads-up. Betting skips players unable to act.
     #[must_use]
     pub const fn postflop_first(self) -> SeatIndex {
-        if self.button.0 == self.small_blind.0 {
-            self.big_blind
-        } else {
-            self.small_blind
-        }
+        self.small_blind
     }
 
     /// One clockwise orbit left of button; heads-up BB receives the first card.

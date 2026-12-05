@@ -22,6 +22,7 @@ pub struct WsState {
     pub(super) rooms: Option<super::runtime::RoomService>,
     policy: RequestPolicy,
     budgets: Budgets,
+    waiting_rooms_only: bool,
 }
 
 impl WsState {
@@ -35,6 +36,7 @@ impl WsState {
             rooms: None,
             policy,
             budgets: Budgets::default(),
+            waiting_rooms_only: false,
         }
     }
 
@@ -48,6 +50,43 @@ impl WsState {
             rooms: Some(rooms),
             policy,
             budgets: Budgets::default(),
+            waiting_rooms_only: false,
+        }
+    }
+
+    /// Local waiting-table transport with settings mutations but without game controls.
+    /// Starting hands requires a separate durable settlement integration.
+    #[must_use]
+    pub fn waiting_rooms(rooms: super::runtime::RoomService, policy: RequestPolicy) -> Self {
+        Self {
+            waiting_rooms_only: true,
+            ..Self::with_rooms(rooms, policy)
+        }
+    }
+
+    pub(super) const fn check_command(
+        &self,
+        message: &crate::protocol::dto::ClientMessage,
+    ) -> Result<(), ProtocolError> {
+        use crate::protocol::dto::ClientMessage;
+        if !self.waiting_rooms_only {
+            return Ok(());
+        }
+        match message {
+            ClientMessage::Hello { .. }
+            | ClientMessage::SubscribeLobby { .. }
+            | ClientMessage::SubscribeRoom { .. }
+            | ClientMessage::RequestSnapshot { .. }
+            | ClientMessage::UpdateSettings { .. }
+            | ClientMessage::LeaveRoom { .. } => Ok(()),
+            ClientMessage::Start { .. }
+            | ClientMessage::SkipResult { .. }
+            | ClientMessage::Pause { .. }
+            | ClientMessage::Resume { .. }
+            | ClientMessage::Close { .. }
+            | ClientMessage::PlayerAction { .. }
+            | ClientMessage::SetSitOut { .. }
+            | ClientMessage::Rebuy { .. } => Err(ProtocolError::IllegalAction {}),
         }
     }
 }

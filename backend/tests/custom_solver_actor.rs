@@ -64,7 +64,7 @@ pub(crate) async fn scenario() -> rooms::TestResult {
     handle.start(&members[0]).await?;
     let before = handle.snapshot::<NlheAdapter>(&members[0]).await?;
     let turn = before.turn.ok_or(ActorError::Stale)?;
-    assert_inventory(&before.view, turn.player, (1990, [0, 2, 496]))?;
+    assert_inventory(&before.view, turn.player, (1990, [2, 0, 497]))?;
     let big_blind = before
         .view
         .seats
@@ -107,7 +107,7 @@ pub(crate) async fn scenario() -> rooms::TestResult {
         .await?;
 
     let paid = handle.snapshot::<NlheAdapter>(&members[0]).await?;
-    assert_inventory(&paid.view, turn.player, (1980, [2, 2, 493]))?;
+    assert_inventory(&paid.view, turn.player, (1980, [4, 0, 494]))?;
     assert_eq!(
         paid.view
             .seats
@@ -119,7 +119,7 @@ pub(crate) async fn scenario() -> rooms::TestResult {
     let committed = settle(&handle, &members, &mut settlements).await?;
     for seat in &committed.view.seats {
         let expected = if seat.player_id == turn.player {
-            (2020, [0, 0, 505])
+            (2020, [8, 0, 503])
         } else {
             (1980, [0, 0, 495])
         };
@@ -133,7 +133,7 @@ pub(crate) async fn scenario() -> rooms::TestResult {
     pool.table(&Denominations::new(&[1, 14])?)?;
     assert_eq!(pool.indexed_count(), 8);
     println!(
-        "custom actor: admitted [0,0,500]; blinds [0,2,496]/[0,0,495]; overpay [2,2,493]; committed [0,0,505]/[0,0,495]; value=4000; live 9 -> 8 after actor drop"
+        "custom actor: admitted [0,0,500]; blinds [2,0,497]/[0,0,495]; overpay [4,0,494]; committed [8,0,503]/[0,0,495]; value=4000; live 9 -> 8 after actor drop"
     );
     drop((pool, handle, settlements, members));
     fixture.close().await
@@ -153,6 +153,7 @@ async fn custom_members(
         .create(
             fixture.context(&owner),
             CreateRoom {
+                hidden: false,
                 settings,
                 password: None,
             },

@@ -1,6 +1,6 @@
 use super::super::{
-    RoomIdentity,
     delivery::Delivery,
+    ingress::MembershipIdentity,
     wire_settings::{WireSettingsJobLease, WorkerControl},
 };
 use std::{
@@ -14,14 +14,14 @@ pub(super) struct SettingsJob {
     pub control: Option<WorkerControl>,
     pub lease: Weak<WireSettingsJobLease>,
     pub delivery: Weak<Delivery>,
-    pub identity: RoomIdentity,
+    pub identity: MembershipIdentity,
 }
 
 impl SettingsJob {
     pub fn new(
         lease: &Arc<WireSettingsJobLease>,
         delivery: &Arc<Delivery>,
-        identity: RoomIdentity,
+        identity: MembershipIdentity,
     ) -> Self {
         Self {
             worker: None,

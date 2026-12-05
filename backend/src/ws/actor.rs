@@ -23,6 +23,9 @@ use std::{collections::BTreeMap, fmt, sync::Arc};
 use tokio::sync::mpsc;
 
 pub(super) struct ActorMember {
+    pub active: bool,
+    pub deliveries: super::actor_retirement::MemberDeliveries,
+    pub ingress: Arc<super::ingress::IngressGate>,
     pub index: u32,
     pub admin: bool,
     pub lease: SeatLease,
@@ -43,13 +46,18 @@ pub struct RoomActor<Engine: RoomGame> {
     pub(super) revision: Revision,
     pub(super) hand: Option<HandId>,
     pub(super) turn: Option<Turn>,
+    pub(super) result_hold: Option<super::actor_result_hold::ResultHold>,
     pub(super) generation: u64,
+    pub(super) empty: super::actor_empty::EmptyRoom,
     pub(super) control: super::admin::Control,
     pub(super) close_intent: Option<super::actor_close::CloseIntent>,
     pub(super) close_completed: bool,
     pub(super) clock: Arc<dyn MonotonicClock>,
     pub(super) inbox: mpsc::Receiver<Message<Engine>>,
     pub(super) settlements: mpsc::Sender<SettlementRequest>,
+    pub(super) settlement_clock: Option<Arc<dyn crate::auth::Clock>>,
+    pub(super) frozen_hand: Option<Arc<crate::db::hands::FrozenHand>>,
+    pub(super) completion_ledger: Option<Arc<std::sync::Mutex<super::runtime::durable::Ledger>>>,
     pub(super) settlement: super::actor_settlement::SettlementTracker,
     pub(super) wire_settings: super::wire_settings::WireSettingsPending<Engine>,
     pub(super) projector: Option<super::transport::Projector<Engine::View>>,
@@ -112,6 +120,11 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
             seats.insert(member.seat.player_id, member.seat.clone());
         }
         let circulating = members.circulating;
+        let ingress = members
+            .seats
+            .iter()
+            .map(|(player, member)| (*player, Arc::clone(&member.ingress)))
+            .collect();
         let (sender, inbox) = mpsc::channel(256);
         let handle = ActorHandle {
             sender,
@@ -124,6 +137,7 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 port: Arc::new(handle.clone()),
                 transport: None,
                 seats,
+                ingress,
                 circulating,
             },
         );
@@ -142,29 +156,24 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
                 members: members
                     .seats
                     .into_iter()
-                    .map(|(player, member)| {
-                        (
-                            player,
-                            ActorMember {
-                                index: member.seat.index,
-                                admin: member.seat.admin,
-                                lease: member.lease,
-                                presence_order: member.presence_order,
-                            },
-                        )
-                    })
+                    .map(|(player, member)| (player, ActorMember::from(member)))
                     .collect(),
                 circulating,
                 revision: Revision::new(0),
                 hand: None,
                 turn: None,
+                result_hold: None,
                 generation: 0,
+                empty: super::actor_empty::EmptyRoom::default(),
                 control: super::admin::Control::Running,
                 close_intent: None,
                 close_completed: false,
                 clock,
                 inbox,
                 settlements,
+                settlement_clock: None,
+                frozen_hand: None,
+                completion_ledger: None,
                 settlement: super::actor_settlement::SettlementTracker::Idle,
                 wire_settings: super::wire_settings::WireSettingsPending::Idle,
                 projector: None,
@@ -184,17 +193,38 @@ impl<Engine: RoomGame + 'static> RoomActor<Engine> {
         if let Some(probe) = &self.settings_probe {
             probe.before_inbox().await;
         }
+        let mut inbox_open = true;
         loop {
+            if self.completion_ledger.is_some() {
+                self.engine.enable_sliced_settlement();
+            }
+            self.retain_planning()?;
+            if !inbox_open && !self.engine.settlement_planning() {
+                return Ok(());
+            }
             let turn = self.turn;
+            let empty = self.empty.deadline;
+            let result_deadline = self.result_hold.as_ref().map(|hold| hold.deadline);
             let had_close_intent = self.close_intent.is_some();
             tokio::select! {
-                message = self.inbox.recv() => match message {
+                message = self.inbox.recv(), if inbox_open => match message {
                     Some(message) => self.dispatch(message)?,
-                    None => return Ok(()),
+                    None => inbox_open = false,
+                },
+                () = std::future::ready(()), if self.engine.settlement_planning() => {
+                    self.advance_settlement()?;
+                    tokio::task::yield_now().await;
                 },
                 () = wait_turn(turn) => {
                     let Some(turn) = turn else { return Err(ActorError::Invariant); };
                     self.dispatch(Message::System(SystemCommand::Timeout(turn)))?;
+                },
+                () = super::actor_empty::wait_empty(empty) => {
+                    let notification = empty.ok_or(ActorError::Invariant)?;
+                    self.dispatch(Message::System(SystemCommand::EmptyTimeout(notification)))?;
+                },
+                () = super::actor_result_hold::wait_result_hold(result_deadline) => {
+                    self.expire_result_hold()?;
                 },
                 completion = self.settlement.wait() => {
                     self.complete_settlement(completion)?;

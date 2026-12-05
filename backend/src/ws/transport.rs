@@ -20,6 +20,8 @@ use std::{fmt, marker::PhantomData, sync::Arc};
 /// Public room facts supplied by the sole actor owner to a projection adapter.
 #[derive(Debug)]
 pub struct RoomFacts {
+    /// Member-only access metadata, without password material.
+    pub access: crate::protocol::dto::access::RoomAccess,
     /// Current immutable settings.
     pub settings: RoomSettings,
     /// Actor-authorized administrator.
@@ -55,9 +57,12 @@ pub(super) enum Operation<Action> {
     Subscribe,
     Snapshot,
     Start,
+    SkipResult(crate::engine::ids::HandId),
     Pause,
     Resume,
     Close,
+    SetSitOut(bool),
+    LeaveRoom(super::ingress::SealAttempt),
     Action(ActionContext, Action),
 }
 

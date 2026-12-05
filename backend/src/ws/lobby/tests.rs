@@ -14,6 +14,7 @@ async fn held_observation_encodes_original_settings_when_publication_has_advance
     let disk = TemporaryDatabase::new()?;
     let database = Database::open(&disk.path()).await?;
     let observation = PublicRoomObservation {
+        access: super::super::access::AccessPolicy::default().view("ABCDEFGH"),
         occupied: 1,
         phase: Phase::Paused {},
         settings: RoomSettings::parse(RoomSettingsInput::defaults("Observed")?)?,
@@ -27,16 +28,16 @@ async fn held_observation_encodes_original_settings_when_publication_has_advance
             incarnation_id: Uuid::nil(),
         },
         code: "ABCDEFGH".to_owned(),
-        password: None,
         database: database.clone(),
         owner: Mutex::new(RoomOwner {
+            access: super::super::access::AccessPolicy::default(),
             settings: RoomSettings::parse(input)?,
             state: OwnerState::Stopped,
         }),
         lobby: std::sync::Weak::new(),
     };
 
-    let summary = encode(&room, observation)?;
+    let summary = encode(&room, observation)?.ok_or("visible room")?;
 
     assert_eq!(summary.name, "Observed");
     assert_eq!(summary.settings.name, "Observed");

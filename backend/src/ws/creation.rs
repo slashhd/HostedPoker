@@ -67,13 +67,16 @@ impl RoomRegistry {
         if !session.is_valid() {
             return Err(AuthError::Session.into());
         }
-        let members = creator_members(&request.settings, seat_lease)?;
+        let members = creator_members(identity, &request.settings, seat_lease)?;
         let room = Arc::new(Room {
             identity,
             code: code.clone(),
-            password,
             database: self.database.clone(),
             owner: Mutex::new(RoomOwner {
+                access: super::access::AccessPolicy {
+                    hidden: request.hidden,
+                    password,
+                },
                 settings: request.settings,
                 state: OwnerState::Lobby(members),
             }),
@@ -110,6 +113,7 @@ impl RoomRegistry {
 }
 
 fn creator_members(
+    identity: super::RoomIdentity,
     settings: &super::settings::RoomSettings,
     lease: crate::auth::SeatLease,
 ) -> Result<Members, AdmissionError> {
@@ -127,6 +131,7 @@ fn creator_members(
         seats: BTreeMap::from([(
             player,
             Member {
+                ingress: super::ingress::IngressGate::new(identity, player, 0),
                 seat: SeatView {
                     index: 0,
                     player_id: player,

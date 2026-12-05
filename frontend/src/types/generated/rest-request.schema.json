@@ -132,6 +132,13 @@
             }
           ]
         },
+        "hidden": {
+          "description": "Wire field `hidden`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "password": {
           "description": "Wire field `password`.",
           "type": [
@@ -233,9 +240,12 @@
       "properties": {
         "buyIn": {
           "description": "Wire field `buy_in`.",
-          "allOf": [
+          "anyOf": [
             {
               "$ref": "#/definitions/ChipAmount"
+            },
+            {
+              "type": "null"
             }
           ]
         },
@@ -526,6 +536,27 @@
           "additionalProperties": false,
           "required": [
             "type"
+          ]
+        },
+        {
+          "description": "Wire variant `Custom`.",
+          "type": "object",
+          "properties": {
+            "seconds": {
+              "description": "Wire field `seconds`.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "type": "string",
+              "const": "custom"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "seconds"
           ]
         }
       ]

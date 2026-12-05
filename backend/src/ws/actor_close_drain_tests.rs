@@ -7,7 +7,7 @@ use crate::{
     },
     ws::{
         PreparedSettings,
-        commands::{ActorError, Message},
+        commands::{ActorError, DepartureRequest, Message},
         delivery::Delivery,
         ownership::AdmissionRequest,
         settings::{RoomSettings, RoomSettingsInput},
@@ -26,10 +26,11 @@ async fn accepted_inbox_is_drained_and_provisional_seats_released_before_termina
     let (close, closed) = oneshot::channel();
     handle.send(Message::Close(session.clone(), close))?;
     let (departure, departed) = oneshot::channel();
-    handle.send(Message::Depart {
+    handle.send(Message::Depart(DepartureRequest {
         session: session.clone(),
+        seal: None,
         reply: departure,
-    })?;
+    }))?;
     let (check, checked) = oneshot::channel();
     handle.send(Message::CheckSettings(session.clone(), check))?;
     let (replace, replaced) = oneshot::channel();
@@ -50,29 +51,14 @@ async fn accepted_inbox_is_drained_and_provisional_seats_released_before_termina
         operation: Operation::Snapshot,
         delivery: Arc::clone(&sink),
     }))?;
-    let address = "127.0.0.1".parse()?;
-    let bootstrap = service.session(None, address).await?.token;
-    let token = service
-        .mutate(AuthMutation {
-            proof: MutationProof::new(
-                bootstrap.clone(),
-                [
-                    "https://poker.example",
-                    "application/json",
-                    bootstrap.csrf().expose(),
-                ],
-            )?,
-            mutation: Mutation::Guest,
-            address,
-        })
-        .await?
-        .token;
+    let token = guest_token(&service).await?;
     let admitted_session = service.authenticate(token.clone()).await?;
     let lease = service
         .reserve_seat(token.clone(), fixture.member.identity().room_id)
         .await?;
     let (reply, admission) = oneshot::channel();
     handle.send(Message::Admit(AdmissionRequest {
+        access: crate::ws::access::AdmissionAccess::default(),
         session: admitted_session.clone(),
         lease,
         amount: None,
@@ -104,6 +90,7 @@ async fn accepted_inbox_is_drained_and_provisional_seats_released_before_termina
     let (reply, _) = oneshot::channel();
     assert!(matches!(
         handle.send(Message::Admit(AdmissionRequest {
+            access: crate::ws::access::AdmissionAccess::default(),
             session: admitted_session,
             lease: racing,
             amount: None,
@@ -118,4 +105,26 @@ async fn accepted_inbox_is_drained_and_provisional_seats_released_before_termina
     });
     assert!(sink.pop().is_some());
     fixture.close().await
+}
+
+async fn guest_token(
+    service: &crate::auth::AuthService,
+) -> Result<crate::auth::SessionToken, Box<dyn std::error::Error>> {
+    let address = "127.0.0.1".parse()?;
+    let bootstrap = service.session(None, address).await?.token;
+    Ok(service
+        .mutate(AuthMutation {
+            proof: MutationProof::new(
+                bootstrap.clone(),
+                [
+                    "https://poker.example",
+                    "application/json",
+                    bootstrap.csrf().expose(),
+                ],
+            )?,
+            mutation: Mutation::Guest,
+            address,
+        })
+        .await?
+        .token)
 }

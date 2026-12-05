@@ -9,6 +9,76 @@ use openholdem_backend::engine::{
 use proptest::prelude::*;
 
 #[test]
+fn automatic_debits_preserve_unspent_chips_and_break_at_most_one() -> Result<(), ChipError> {
+    let cap = CirculatingCap::new(4000)?;
+    let values = Denominations::new(&[1, 4, 6, 9, 20, 50])?;
+    let table = ChangeTable::custom(&values, cap)?;
+    let cases = [
+        ([10, 10, 10, 10, 10, 10], 12, [10, 10, 8, 10, 10, 10]),
+        ([0, 3, 0, 1, 1, 1], 12, [0, 0, 0, 1, 1, 1]),
+        ([0, 0, 0, 0, 2, 2], 3, [0, 2, 0, 1, 1, 2]),
+        ([0, 3, 0, 0, 1, 1], 8, [0, 1, 0, 0, 1, 1]),
+        ([0, 3, 0, 1, 1, 1], 0, [0, 3, 0, 1, 1, 1]),
+        ([0, 3, 0, 1, 1, 1], 91, [0, 0, 0, 0, 0, 0]),
+    ];
+    for (owned, debit, expected) in cases {
+        let inventory = Inventory::new(&values, &owned, cap)?;
+        let debit = ChipAmount::new(debit)?;
+
+        let paid = inventory.pay(Payment::Automatic(debit), &table)?;
+
+        assert_eq!(paid.counts(), expected, "owned {owned:?}, debit {debit}");
+        assert_eq!(paid.value().checked_add(debit)?, inventory.value());
+        assert_eq!(paid.denominations(), &values);
+        assert_eq!(inventory.counts(), owned);
+    }
+    Ok(())
+}
+
+#[test]
+fn credits_add_only_new_chips_repeatedly_without_compacting_holdings() -> Result<(), ChipError> {
+    let cap = CirculatingCap::new(4000)?;
+    let values = Denominations::new(&[1, 4, 6, 9, 20, 50])?;
+    let table = ChangeTable::custom(&values, cap)?;
+    let inventory = Inventory::new(&values, &[0, 3, 0, 1, 1, 1], cap)?;
+    assert_eq!(inventory.credit(ChipAmount::ZERO, &table)?, inventory);
+    let mut credited = inventory.clone();
+
+    for count in 1..=3 {
+        credited = credited.credit(ChipAmount::new(12)?, &table)?;
+
+        assert_eq!(credited.counts(), [0, 3, 2 * count, 1, 1, 1]);
+        assert_eq!(credited.value().value(), 91 + 12 * u64::from(count));
+        assert_eq!(credited.denominations(), &values);
+    }
+    assert_eq!(inventory.counts(), [0, 3, 0, 1, 1, 1]);
+    Ok(())
+}
+
+#[test]
+fn manual_debits_remove_only_selections_and_add_only_overpayment_change() -> Result<(), ChipError> {
+    let cap = CirculatingCap::new(4000)?;
+    let values = Denominations::new(&[1, 4, 6, 9, 20, 50])?;
+    let table = ChangeTable::custom(&values, cap)?;
+    let inventory = Inventory::new(&values, &[0, 3, 0, 1, 1, 1], cap)?;
+    for (debit, expected) in [(8, [0, 1, 0, 1, 1, 1]), (5, [3, 1, 0, 1, 1, 1])] {
+        let debit = ChipAmount::new(debit)?;
+
+        let paid = inventory.pay(
+            Payment::Manual {
+                debit,
+                counts: &[0, 2, 0, 0, 0, 0],
+            },
+            &table,
+        )?;
+
+        assert_eq!(paid.counts(), expected);
+        assert_eq!(paid.value().checked_add(debit)?, inventory.value());
+    }
+    Ok(())
+}
+
+#[test]
 fn rejected_payments_preserve_the_original_inventory() -> Result<(), ChipError> {
     let cap = CirculatingCap::new(100)?;
     let values = Denominations::new(&[1, 3, 4])?;

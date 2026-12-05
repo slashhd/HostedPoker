@@ -98,7 +98,7 @@ async fn code(
     let request = JoinRoom {
         target,
         password: input::password(password)?,
-        buy_in: Some(buy_in.0),
+        buy_in: buy_in.map(|amount| amount.0),
     };
     Ok(joined(&state.rooms.join(context, request).await?))
 }

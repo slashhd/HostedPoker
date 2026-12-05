@@ -34,6 +34,17 @@ pub fn snapshot(status: u16, body: RestResponse) -> Result<LobbySnapshot> {
 
 impl Http {
     pub async fn start(fixture: Fixture) -> Result<(Self, RoomService)> {
+        Self::start_with_ws(
+            fixture,
+            openholdem_backend::ws::handler::WsState::with_rooms,
+        )
+        .await
+    }
+
+    pub async fn start_with_ws(
+        fixture: Fixture,
+        transport: fn(RoomService, RequestPolicy) -> openholdem_backend::ws::handler::WsState,
+    ) -> Result<(Self, RoomService)> {
         let (rooms, owner) = RoomRuntime::start(fixture.registry.clone());
         let app = {
             let state = ApiState::new(
@@ -45,12 +56,10 @@ impl Http {
                     state,
                     rooms.clone(),
                 ))
-                .merge(openholdem_backend::ws::handler::router(
-                    openholdem_backend::ws::handler::WsState::with_rooms(
-                        rooms.clone(),
-                        RequestPolicy::new("https://poker.example", TransportSecurity::Https)?,
-                    ),
-                ))
+                .merge(openholdem_backend::ws::handler::router(transport(
+                    rooms.clone(),
+                    RequestPolicy::new("https://poker.example", TransportSecurity::Https)?,
+                )))
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;

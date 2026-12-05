@@ -81,10 +81,11 @@ pub fn act(table: &mut NlheState, index: usize, action: Action) -> TestResult {
 pub fn cumulative() -> Result<NlheState, Box<dyn std::error::Error>> {
     let mut table = table(&[300, 1000, 225, 1000])?;
     start(&mut table)?;
-    for index in [3, 0, 1] {
+    act(&mut table, 1, Action::Call)?;
+    act(&mut table, 2, Action::Check)?;
+    for index in [3, 0] {
         act(&mut table, index, Action::Call)?;
     }
-    act(&mut table, 2, Action::Check)?;
     act(&mut table, 1, Action::BetTo(amount(100)))?;
     act(&mut table, 2, Action::AllIn)?;
     act(&mut table, 3, Action::Call)?;

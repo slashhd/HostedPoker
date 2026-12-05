@@ -3,14 +3,19 @@
 mod result;
 mod types;
 pub use result::{CommittedResult, PlayerResult};
-pub use types::{PlayerView, PublicSeat, SeatStatus, ShowdownReveal, ViewPhase};
+pub use types::{BlindSeats, PlayerView, PublicSeat, SeatStatus, ShowdownReveal, ViewPhase};
 
 use super::{
     betting::{BettingEnd, BettingError, BettingPhase},
-    pots::{ContributionLayer, contribution_layers},
-    state::NlheState,
+    pots::{ContributionLayer, Pot, contribution_layers},
+    state::{HandPlayer, HandState, NlheState},
 };
-use crate::engine::{ids::PlayerId, types::PlayerStatus};
+use crate::engine::{
+    chips::{ChipError, Inventory},
+    ids::PlayerId,
+    money::MoneyError,
+    types::PlayerStatus,
+};
 
 impl NlheState {
     /// Card-free progression shared by recipient views and public discovery.
@@ -39,6 +44,7 @@ impl NlheState {
         let mut view = PlayerView {
             recipient,
             hand_id: None,
+            blinds: None,
             phase: self.public_phase(),
             seats: self
                 .seats
@@ -54,6 +60,7 @@ impl NlheState {
                 .collect::<Result<_, BettingError>>()?,
             board: Vec::new(),
             pots: Vec::new(),
+            pot_inventory: None,
             own_cards: Vec::new(),
             legal_actions: None,
             actor: None,
@@ -64,14 +71,15 @@ impl NlheState {
             return Ok(view);
         };
         view.hand_id = Some(hand.snapshot().hand_id());
+        view.blinds = Some(BlindSeats {
+            small: hand.positions().small_blind(),
+            big: hand.positions().big_blind(),
+        });
         view.board = hand.deal().board().to_vec();
-        view.pots = contribution_layers(hand)?
-            .into_iter()
-            .filter_map(|layer| match layer {
-                ContributionLayer::Pot(pot) => Some(pot),
-                ContributionLayer::Refund { .. } => None,
-            })
-            .collect();
+        view.pots = contested_pots(hand)?;
+        if self.committed_outcome().is_none() {
+            view.pot_inventory = held_chips(hand)?;
+        }
         let reveal = match hand.betting().phase() {
             BettingPhase::Acting(seat) => {
                 let actor = hand
@@ -129,4 +137,27 @@ impl NlheState {
         }
         Ok(view)
     }
+}
+
+fn contested_pots(hand: &HandState) -> Result<Vec<Pot>, MoneyError> {
+    Ok(contribution_layers(hand)?
+        .into_iter()
+        .filter_map(|layer| match layer {
+            ContributionLayer::Pot(pot) => Some(pot),
+            ContributionLayer::Refund { .. } => None,
+        })
+        .collect())
+}
+
+fn held_chips(hand: &HandState) -> Result<Option<Inventory>, ChipError> {
+    let mut contributions = hand
+        .players()
+        .iter()
+        .filter_map(HandPlayer::contribution_inventory);
+    let Some(first) = contributions.next() else {
+        return Ok(None);
+    };
+    contributions
+        .try_fold(first.clone(), |total, paid| total.merge(paid))
+        .map(Some)
 }

@@ -31,6 +31,7 @@ async fn automatic_custom_and_numeric_creation_run_real_actors() -> Result {
             .create(
                 fixture.context(&token),
                 CreateRoom {
+                    hidden: false,
                     settings: RoomSettings::parse(input)?,
                     password: None,
                 },

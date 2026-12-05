@@ -1,10 +1,12 @@
 import Ajv, { type ValidateFunction } from "ajv";
 import clientSchema from "./generated/client.schema.json";
 import type {
+  ChipSelection,
   ClientMessage,
   ProtocolError,
   RestRequest,
   RestResponse,
+  RoomSettings,
   ServerMessage,
 } from "./generated/protocol";
 import restRequestSchema from "./generated/rest-request.schema.json";
@@ -31,6 +33,14 @@ const clientValidator = ajv.compile<ClientMessage>(clientSchema);
 const serverValidator = ajv.compile<ServerMessage>(serverSchema);
 const requestValidator = ajv.compile<RestRequest>(restRequestSchema);
 const responseValidator = ajv.compile<RestResponse>(restResponseSchema);
+const selectionValidator = ajv.compile<ChipSelection>({
+  definitions: clientSchema.definitions,
+  $ref: "#/definitions/ChipSelection",
+});
+const settingsValidator = ajv.compile<RoomSettings>({
+  definitions: restRequestSchema.definitions,
+  $ref: "#/definitions/RoomSettings",
+});
 
 function parse<T>(value: unknown, validate: ValidateFunction<T>): T {
   if (
@@ -63,4 +73,12 @@ export function parseRestRequest(value: unknown): RestRequest {
 
 export function parseRestResponse(value: unknown): RestResponse {
   return parse(value, responseValidator);
+}
+
+export function parseRoomSettings(value: unknown): RoomSettings {
+  return parse(value, settingsValidator);
+}
+
+export function parseChipSelection(value: unknown): ChipSelection {
+  return parse(value, selectionValidator);
 }

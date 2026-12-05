@@ -60,7 +60,7 @@ fn custom_release_keeps_owned_solver_and_exact_committed_inventory() -> Result {
         assert_eq!(released.stack.value(), 1990);
         assert_eq!(
             released.inventory.as_ref().map(Inventory::counts),
-            physical.then_some([0, 2, 496].as_slice())
+            physical.then_some([2, 0, 497].as_slice())
         );
         assert_eq!(pool.resident_count(), 9);
         game.start_hand(game.prepare_start(hand(2))?)?;

@@ -45,9 +45,13 @@ export function checkedAmount(value: bigint): Amount {
   if (!parsed.success) throw new ChipError("Money");
   return parsed.data;
 }
+export function parseWireChipAmount(value: unknown): WireAmount | undefined {
+  return validateWire(value) && BigInt(value) <= MAX_AMOUNT ? value : undefined;
+}
 export function parseMoney(value: unknown): Amount {
-  if (!validateWire(value)) throw new ChipError("Money");
-  return checkedAmount(BigInt(value));
+  const wire = parseWireChipAmount(value);
+  if (wire === undefined) throw new ChipError("Money");
+  return checkedAmount(BigInt(wire));
 }
 export function formatMoney(value: Amount): string {
   return value.toString();

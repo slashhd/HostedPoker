@@ -1,6 +1,8 @@
 //! A trusted dependency seam, not the database retry policy or coordinator.
 
+use crate::db::hands::FrozenHand;
 use crate::engine::outcome::{OutcomeIdentity, PendingOutcome};
+use std::sync::Arc;
 use tokio::sync::oneshot;
 
 /// Immutable card-free work delivered only to the actor's startup owner.
@@ -17,6 +19,7 @@ use tokio::sync::oneshot;
 #[derive(Debug)]
 pub struct SettlementRequest {
     pub(super) outcome: PendingOutcome,
+    pub(super) frozen_hand: Option<Arc<FrozenHand>>,
     pub(super) reply: oneshot::Sender<SettlementReceipt>,
 }
 
@@ -27,6 +30,11 @@ pub(super) enum SettlementReceipt {
 }
 
 impl SettlementRequest {
+    /// Actor-owned durable write input, absent for trusted manual attachments.
+    pub(crate) const fn frozen_hand(&self) -> Option<&Arc<FrozenHand>> {
+        self.frozen_hand.as_ref()
+    }
+
     /// Exact frozen accounting to submit to the shared persistence service.
     #[must_use]
     pub const fn outcome(&self) -> &PendingOutcome {

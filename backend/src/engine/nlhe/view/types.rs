@@ -85,6 +85,15 @@ pub struct ShowdownReveal {
     pub cards: [Card; 2],
 }
 
+/// Public forced-blind assignments frozen for the dealt hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BlindSeats {
+    /// Small-blind physical seat, also the button heads-up.
+    pub small: SeatIndex,
+    /// Big-blind physical seat, including short all-in blinds.
+    pub big: SeatIndex,
+}
+
 /// Allowlisted engine projection. Only the protocol adapter serializes visible faces.
 /// No authoritative state, dealing object or prepared outcome is reachable here.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,6 +102,8 @@ pub struct PlayerView {
     pub recipient: PlayerId,
     /// Current hand identity, distinct from the last committed result.
     pub hand_id: Option<HandId>,
+    /// Dealt-hand blind roles, absent only when there is no hand.
+    pub blinds: Option<BlindSeats>,
     /// Engine-owned progression.
     pub phase: ViewPhase,
     /// Public authoritative balances at stable occupied seats.
@@ -101,6 +112,8 @@ pub struct PlayerView {
     pub board: Vec<Card>,
     /// Contribution layers excluding unmatched excess, without awards.
     pub pots: Vec<Pot>,
+    /// Actual physical chips held until settlement is committed, including excess.
+    pub pot_inventory: Option<Inventory>,
     /// Dealt recipient's cards, even if folded; empty for undealt recipients.
     pub own_cards: Vec<Card>,
     /// Present only for this recipient's live action opportunity.

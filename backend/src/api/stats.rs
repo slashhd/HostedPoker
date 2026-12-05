@@ -49,6 +49,8 @@ pub(super) async fn get(
             showdowns_won: totals.showdowns_won.into(),
             chips_won: Counter::new(totals.chips_won.value()).into(),
             chips_lost: Counter::new(totals.chips_lost.value()).into(),
+            biggest_win: Counter::new(totals.biggest_win.value()).into(),
+            biggest_loss: Counter::new(totals.biggest_loss.value()).into(),
         },
     }))
 }

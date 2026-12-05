@@ -43,6 +43,7 @@ export class PreviewEngine {
           const owned = Inventory.create(request.solver.denominations, request.counts, request.cap);
           const result = owned.pay(request.payment, {
             denominations: request.solver.denominations,
+            cap: request.cap,
             counts: (amount) => this.withSolver(request, (table) => table.counts(amount)),
           });
           return {

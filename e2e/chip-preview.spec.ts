@@ -28,7 +28,7 @@ test("real Worker previews round-trip, cap memory, coalesce cancellation and ter
     first: { counts: [0, 2, 0], value: "6" },
     maximum: [0, 0, 250000],
     repeated: { builds: 1, entries: 1, bytes: 4000004 },
-    physical: { counts: [0, 2, 1], value: "10" },
+    physical: { counts: [2, 0, 2], value: "10" },
     numeric: { counts: null, value: "10" },
     overCap: "CirculatingLimit",
     bounded: { inFlight: 1, queued: 1, closed: false },

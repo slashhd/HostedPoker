@@ -114,6 +114,7 @@ impl Fixture {
                     address,
                 },
                 CreateRoom {
+                    hidden: false,
                     settings: RoomSettings::parse(RoomSettingsInput::defaults("Unit")?)?,
                     password: None,
                 },

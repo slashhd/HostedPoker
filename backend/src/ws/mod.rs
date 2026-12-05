@@ -1,10 +1,17 @@
-//! Bounded authenticated room admission foundations.
+//! Authenticated WebSocket transport, room admission, and room actors.
 
+mod access;
 pub mod actor;
 mod actor_close;
 mod actor_departure;
 mod actor_drain;
+mod actor_empty;
+mod actor_leave;
 mod actor_members;
+mod actor_planning;
+mod actor_release;
+mod actor_result_hold;
+mod actor_retirement;
 mod actor_settings;
 mod actor_settlement;
 mod actor_state;
@@ -24,6 +31,7 @@ mod delivery_binding;
 pub mod game;
 mod handle;
 pub mod handler;
+mod ingress;
 mod limits;
 mod lobby;
 mod lobby_live;
@@ -31,6 +39,7 @@ pub mod lobby_parts;
 pub mod mailbox;
 mod mailbox_settings;
 mod mailbox_wire_settings;
+mod membership;
 pub mod nlhe;
 pub mod nlhe_transport;
 pub mod outbound;

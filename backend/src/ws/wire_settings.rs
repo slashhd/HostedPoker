@@ -1,4 +1,6 @@
-use super::{PreparedSettings, RoomHandle, RoomIdentity, delivery::Delivery, game::RoomGame};
+use super::{
+    PreparedSettings, RoomHandle, delivery::Delivery, game::RoomGame, ingress::IngressGate,
+};
 use crate::{
     auth::SessionLease,
     engine::money::Revision,
@@ -15,9 +17,9 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 
 pub(super) struct SettingsReply {
     pub session: SessionLease,
-    identity: RoomIdentity,
+    pub membership: Option<Arc<IngressGate>>,
     command: CommandId,
-    delivery: Weak<Delivery>,
+    pub delivery: Weak<Delivery>,
     armed: bool,
 }
 
@@ -25,7 +27,7 @@ impl SettingsReply {
     pub fn new(command: CommandId, member: &RoomHandle, delivery: &Arc<Delivery>) -> Self {
         Self {
             session: member.session.clone(),
-            identity: member.identity(),
+            membership: delivery.membership(member.identity()),
             command,
             delivery: Arc::downgrade(delivery),
             armed: true,
@@ -37,10 +39,23 @@ impl SettingsReply {
     }
 
     pub fn finish(mut self, revision: Revision, status: CommandStatus) {
+        self.resolve(revision, status);
+    }
+
+    pub const fn is_pending(&self) -> bool {
+        self.armed
+    }
+
+    pub fn resolve(&mut self, revision: Revision, status: CommandStatus) {
+        if !self.armed {
+            return;
+        }
         self.disarm();
-        if let Some(delivery) = self.delivery.upgrade() {
+        if let Some(gate) = &self.membership
+            && let Some(delivery) = self.delivery.upgrade()
+        {
             delivery.settings_result(
-                self.identity,
+                gate.identity,
                 &ServerMessage::CommandResult {
                     protocol_version: V1,
                     command_id: self.command,
@@ -55,15 +70,18 @@ impl SettingsReply {
 impl Drop for SettingsReply {
     fn drop(&mut self) {
         if self.armed
+            && let Some(gate) = &self.membership
             && let Some(delivery) = self.delivery.upgrade()
         {
-            delivery.close_settings_binding(self.identity);
+            delivery.close_settings_binding(gate.identity);
         }
     }
 }
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum SettingsPreparationError {
+    #[error("invalid room password")]
+    InvalidPassword,
     #[error("invalid settings")]
     InvalidSettings,
     #[error("settings worker busy")]

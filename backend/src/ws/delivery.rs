@@ -1,8 +1,8 @@
-use super::{RoomHandle, outbound::OutboundQueue};
 use super::{
     RoomIdentity,
     delivery_binding::{Authority, Binding},
 };
+use super::{ingress::MemberIngress, outbound::OutboundQueue};
 use crate::engine::money::Revision;
 use crate::{auth::SessionLease, protocol::events::ServerMessage};
 use std::sync::{
@@ -10,6 +10,12 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 use tokio::sync::Notify;
+
+#[path = "delivery_settings.rs"]
+mod settings;
+
+#[path = "delivery_retirement.rs"]
+mod retirement;
 
 #[derive(Debug, Default)]
 struct Pending {
@@ -39,7 +45,12 @@ impl Delivery {
         self.open.load(Ordering::Acquire) && self.session.is_valid()
     }
 
-    pub fn bind(&self, room: RoomHandle) -> bool {
+    #[cfg(test)]
+    pub fn bind(&self, room: super::RoomHandle) -> bool {
+        MemberIngress::new(room).is_ok_and(|member| self.bind_member(member))
+    }
+
+    pub fn bind_member(&self, room: MemberIngress) -> bool {
         let Ok(mut pending) = self.pending.lock() else {
             self.close();
             return false;
@@ -48,12 +59,21 @@ impl Delivery {
             self.close();
             return false;
         }
-        if pending.binding.matches(room.identity()) {
+        if matches!(pending.binding, Binding::Retiring(_)) {
+            return false;
+        }
+        if let Binding::Retired(identity) = pending.binding
+            && identity == room.gate.identity
+        {
+            return false;
+        }
+        if pending.binding.matches(room.gate.identity) {
             return true;
         }
         match (&pending.binding, pending.binding.authority()) {
-            (Binding::Unbound, _) | (Binding::Active(_), Authority::Retired(_)) => {}
-            (Binding::Active(_) | Binding::Closing(_), _) => {
+            (Binding::Unbound | Binding::Retired(_), _)
+            | (Binding::Active(_), Authority::Retired(_)) => {}
+            (Binding::Active(_) | Binding::Closing(_) | Binding::Retiring(_), _) => {
                 self.close();
                 return false;
             }
@@ -78,43 +98,6 @@ impl Delivery {
         self.ready.notify_one();
     }
 
-    pub fn settings_result(&self, identity: RoomIdentity, message: &ServerMessage) {
-        let mut pending = match self.pending.lock() {
-            Ok(pending) => pending,
-            Err(poisoned) => {
-                if poisoned.into_inner().binding.matches(identity) {
-                    self.close();
-                }
-                return;
-            }
-        };
-        if !pending.binding.matches(identity) {
-            return;
-        }
-        if !self.is_open()
-            || !matches!(pending.binding, Binding::Active(_))
-            || !matches!(pending.binding.authority(), Authority::Live)
-        {
-            self.close();
-            return;
-        }
-        if pending.queue.try_push(message).is_err() {
-            self.close();
-        }
-        drop(pending);
-        self.ready.notify_one();
-    }
-
-    pub fn close_settings_binding(&self, identity: RoomIdentity) {
-        let pending = match self.pending.lock() {
-            Ok(pending) => pending,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if pending.binding.matches(identity) {
-            self.close();
-        }
-    }
-
     pub fn pop(&self) -> Option<String> {
         if !self.is_open() {
             return None;
@@ -123,13 +106,16 @@ impl Delivery {
             self.close();
             return None;
         };
+        if matches!(pending.binding, Binding::Retiring(_)) {
+            return None;
+        }
         let authority = pending.binding.authority();
         match authority {
             Authority::Invalid => {
                 self.close();
                 return None;
             }
-            Authority::Live | Authority::Retired(_) => {}
+            Authority::Live | Authority::Retired(_) | Authority::Draining => {}
         }
         if matches!(pending.binding, Binding::Closing(_)) {
             return None;
@@ -156,7 +142,7 @@ impl Delivery {
                         pending.binding = Binding::Closing(room.clone());
                     }
                 }
-                Authority::Invalid | Authority::Retired(_) => self.close(),
+                Authority::Invalid | Authority::Retired(_) | Authority::Draining => self.close(),
             }
         }
     }

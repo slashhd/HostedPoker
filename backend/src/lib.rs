@@ -1,4 +1,6 @@
-//! Backend foundation. The engine remains independent of service adapters.
+//! Poker engine and application services for OpenHoldem.
+//!
+//! The engine is independent of the HTTP, WebSocket, and database adapters.
 
 pub mod api;
 pub mod auth;

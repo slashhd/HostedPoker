@@ -30,6 +30,8 @@ pub struct CreateRoom {
     pub settings: RoomSettings,
     /// Optional already parsed configuration password.
     pub password: Option<Password>,
+    /// Hidden rooms require a code and never appear in discovery.
+    pub hidden: bool,
 }
 
 /// All selectors follow the identical password and membership path.

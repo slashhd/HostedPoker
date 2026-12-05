@@ -1,4 +1,13 @@
 type DeepReadonly<T> = T extends string | number | boolean | null ? T : { readonly [Key in keyof T]: DeepReadonly<T[Key]> };
+export type BlindSeats = DeepReadonly<{
+/**
+ *Wire field `small`.
+ */
+small: SeatIndex,
+/**
+ *Wire field `big`.
+ */
+big: SeatIndex, }>;
 export type ChangeKind = DeepReadonly<"state_changed" | "hand_completed" | "hand_started">;
 export type ChipAmount = DeepReadonly<string & { readonly __brand: 'ChipAmount' }>;
 export type ChipCount = DeepReadonly<number & { readonly __brand: 'ChipCount' }>;
@@ -209,7 +218,27 @@ roomId: RoomId,
 /**
  *Wire field `incarnation_id`.
  */
-incarnationId: IncarnationId, } | { "type": "pause",
+incarnationId: IncarnationId, } | { "type": "skip_result",
+/**
+ *Wire field `protocol_version`.
+ */
+protocolVersion: ProtocolVersion,
+/**
+ *Wire field `command_id`.
+ */
+commandId: CommandId,
+/**
+ *Wire field `room_id`.
+ */
+roomId: RoomId,
+/**
+ *Wire field `incarnation_id`.
+ */
+incarnationId: IncarnationId,
+/**
+ *Wire field `hand_id`.
+ */
+handId: HandId, } | { "type": "pause",
 /**
  *Wire field `protocol_version`.
  */
@@ -277,7 +306,11 @@ incarnationId: IncarnationId,
 /**
  *Wire field `settings`.
  */
-settings: RoomSettings, }>;
+settings: RoomSettings,
+/**
+ *Wire field `access`.
+ */
+access?: RoomAccessUpdate, }>;
 export type CommandId = DeepReadonly<string & { readonly __brand: 'CommandId' }>;
 export type CommandStatus = DeepReadonly<{ "type": "accepted", } | { "type": "rejected",
 /**
@@ -311,6 +344,7 @@ restRequest: Array<RestRequest>,
  *Wire field `rest_response`.
  */
 restResponse: Array<RestResponse>, }>;
+export type HandCategory = DeepReadonly<{ "type": "high_card", } | { "type": "pair", } | { "type": "two_pair", } | { "type": "three_of_a_kind", } | { "type": "straight", } | { "type": "flush", } | { "type": "full_house", } | { "type": "four_of_a_kind", } | { "type": "straight_flush", }>;
 export type HandId = DeepReadonly<string & { readonly __brand: 'HandId' }>;
 export type IncarnationId = DeepReadonly<string & { readonly __brand: 'IncarnationId' }>;
 export type LegalAction = DeepReadonly<{ "type": "fold", } | { "type": "check", } | { "type": "call",
@@ -362,7 +396,15 @@ chipsWon: Counter,
 /**
  *Wire field `chips_lost`.
  */
-chipsLost: Counter, }>;
+chipsLost: Counter,
+/**
+ *Wire field `biggest_win`.
+ */
+biggestWin: Counter,
+/**
+ *Wire field `biggest_loss`.
+ */
+biggestLoss: Counter, }>;
 export type LobbyPart = DeepReadonly<{
 /**
  * Revision shared by every part in this set.
@@ -399,6 +441,11 @@ rooms: Array<RoomSummary>, }>;
 export type MovementId = DeepReadonly<string & { readonly __brand: 'MovementId' }>;
 export type NetDelta = DeepReadonly<string & { readonly __brand: 'NetDelta' }>;
 export type OccupiedSeats = DeepReadonly<number & { readonly __brand: 'OccupiedSeats' }>;
+export type PasswordUpdate = DeepReadonly<{ "type": "keep", } | { "type": "remove", } | { "type": "set",
+/**
+ * Input only; never included in a room projection.
+ */
+value: string, }>;
 export type Phase = DeepReadonly<{ "type": "waiting", } | { "type": "preflop", } | { "type": "flop", } | { "type": "turn", } | { "type": "river", } | { "type": "settling", } | { "type": "result_display", } | { "type": "paused", } | { "type": "persistence_failed", } | { "type": "closed", }>;
 export type PlayerAction = DeepReadonly<{ "type": "fold", } | { "type": "check", } | { "type": "call",
 /**
@@ -527,7 +574,11 @@ settings: RoomSettings,
 /**
  *Wire field `password`.
  */
-password: string | null, } | { "type": "join_room",
+password: string | null,
+/**
+ *Wire field `hidden`.
+ */
+hidden?: boolean, } | { "type": "join_room",
 /**
  *Wire field `protocol_version`.
  */
@@ -567,7 +618,7 @@ password: string | null,
 /**
  *Wire field `buy_in`.
  */
-buyIn: ChipAmount, }>;
+buyIn: ChipAmount | null, }>;
 export type RestResponse = DeepReadonly<{ "type": "session",
 /**
  *Wire field `protocol_version`.
@@ -621,7 +672,50 @@ protocolVersion: ProtocolVersion,
  *Wire field `error`.
  */
 error: ProtocolError, }>;
+export type ResultHoldView = DeepReadonly<{
+/**
+ *Wire field `hand_id`.
+ */
+handId: HandId,
+/**
+ *Wire field `deadline`.
+ */
+deadline: UnixMillis,
+/**
+ *Wire field `required_votes`.
+ */
+requiredVotes: OccupiedSeats,
+/**
+ *Wire field `voted_player_ids`.
+ */
+votedPlayerIds: Array<PlayerId>,
+/**
+ *Wire field `can_vote`.
+ */
+canVote: boolean, }>;
 export type Revision = DeepReadonly<string & { readonly __brand: 'Revision' }>;
+export type RoomAccess = DeepReadonly<{
+/**
+ *Wire field `code`.
+ */
+code: string,
+/**
+ *Wire field `hidden`.
+ */
+hidden: boolean,
+/**
+ *Wire field `locked`.
+ */
+locked: boolean, }>;
+export type RoomAccessUpdate = DeepReadonly<{
+/**
+ *Wire field `hidden`.
+ */
+hidden: boolean,
+/**
+ *Wire field `password`.
+ */
+password: PasswordUpdate, }>;
 export type RoomId = DeepReadonly<string & { readonly __brand: 'RoomId' }>;
 export type RoomSettings = DeepReadonly<{
 /**
@@ -682,6 +776,10 @@ revision: Revision,
  */
 settings: RoomSettings,
 /**
+ *Wire field `access`.
+ */
+access: RoomAccess,
+/**
  *Wire field `admin_id`.
  */
 adminId: PlayerId,
@@ -702,9 +800,17 @@ pots: Array<PotView>,
  */
 phase: Phase,
 /**
+ *Wire field `pot_inventory`.
+ */
+potInventory: Array<ChipSelection> | null,
+/**
  *Wire field `hand_id`.
  */
 handId: HandId | null,
+/**
+ *Wire field `blinds`.
+ */
+blinds: BlindSeats | null,
 /**
  *Wire field `turn`.
  */
@@ -732,7 +838,11 @@ lastResult: CommittedResult | null,
 /**
  *Wire field `movements`.
  */
-movements: Array<ChipMovement>, }>;
+movements: Array<ChipMovement>,
+/**
+ *Wire field `result_hold`.
+ */
+resultHold: ResultHoldView | null, }>;
 export type RoomSummary = DeepReadonly<{
 /**
  *Wire field `room_id`.
@@ -941,9 +1051,17 @@ playerId: PlayerId,
 /**
  *Wire field `cards`.
  */
-cards: Array<VisibleCard>, }>;
+cards: Array<VisibleCard>,
+/**
+ *Wire field `category`.
+ */
+category: HandCategory, }>;
 export type TurnId = DeepReadonly<string & { readonly __brand: 'TurnId' }>;
-export type TurnTimer = DeepReadonly<{ "type": "seconds15", } | { "type": "seconds30", } | { "type": "seconds60", }>;
+export type TurnTimer = DeepReadonly<{ "type": "seconds15", } | { "type": "seconds30", } | { "type": "seconds60", } | { "type": "custom",
+/**
+ *Wire field `seconds`.
+ */
+seconds: number, }>;
 export type TurnView = DeepReadonly<{
 /**
  *Wire field `turn_id`.

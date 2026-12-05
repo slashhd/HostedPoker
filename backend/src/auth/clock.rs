@@ -18,6 +18,12 @@ pub trait Clock: Debug + Send + Sync + 'static {
 pub struct Timestamp(pub(super) i64);
 
 impl Timestamp {
+    /// Exact trusted Unix seconds for persistence metadata.
+    #[must_use]
+    pub(crate) const fn seconds(self) -> i64 {
+        self.0
+    }
+
     /// Checks trusted clock seconds before arithmetic or persistence.
     /// # Errors
     /// Rejects values that cannot accommodate the seven-day absolute lifetime.

@@ -1,11 +1,11 @@
-//! Minimal startup configuration for the executable foundation.
+//! Listen address configuration for the HTTP launcher.
 
 use std::net::{Ipv4Addr, SocketAddr};
 
-/// Startup settings; no game or persistence settings are defined here.
+/// Network settings for the local server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Configuration {
-    /// Address reserved for the future HTTP service.
+    /// Address the HTTP server binds to.
     pub listen_address: SocketAddr,
 }
 

@@ -21,10 +21,13 @@ pub(super) fn password(value: Option<String>) -> Result<Option<Password>, ApiErr
 }
 
 pub(super) fn creation(request: RestRequest) -> Result<CreateRoom, ApiError> {
-    let (settings, secret) = match request {
+    let (settings, secret, hidden) = match request {
         RestRequest::CreateRoom {
-            settings, password, ..
-        } => (settings, password),
+            settings,
+            password,
+            hidden,
+            ..
+        } => (settings, password, hidden.unwrap_or(false)),
         other => {
             discard(other);
             return Err(ApiError::invalid());
@@ -41,6 +44,7 @@ pub(super) fn creation(request: RestRequest) -> Result<CreateRoom, ApiError> {
             }
         })?,
         password,
+        hidden,
     })
 }
 

@@ -30,7 +30,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         if self.settlement.failed().is_some() {
             return Phase::PersistenceFailed {};
         }
-        if self.engine.pending_outcome().is_some() {
+        if self.settlement_unresolved() {
             return Phase::Settling {};
         }
         match self.control {
@@ -54,7 +54,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
 
     pub(super) fn check_start_control(&self) -> Result<(), ActorError> {
         self.check_close_intent()?;
-        if self.engine.pending_outcome().is_some() {
+        if self.settlement_unresolved() {
             return Err(ActorError::Settling);
         }
         match self.control {
@@ -82,14 +82,14 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                     Control::Paused | Control::PauseRequested => return Ok(self.revision),
                     Control::Running => {}
                 }
-                if self.engine.pending_outcome().is_none() && self.between_hands() {
+                if !self.settlement_unresolved() && self.between_hands() {
                     Control::Paused
                 } else {
                     Control::PauseRequested
                 }
             }
             AdminCommand::Resume => {
-                if self.engine.pending_outcome().is_some() {
+                if self.settlement_unresolved() {
                     return Err(ActorError::Settling);
                 }
                 if !self.between_hands() {

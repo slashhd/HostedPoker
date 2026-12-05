@@ -122,14 +122,24 @@ impl ChipConfig {
         buy_in: ChipAmount,
         circulating: ChipAmount,
     ) -> Result<Inventory, ChipError> {
+        self.admit_with_solver(buy_in, circulating)
+            .map(|(inventory, _)| inventory)
+    }
+
+    pub(crate) fn admit_with_solver(
+        &self,
+        buy_in: ChipAmount,
+        circulating: ChipAmount,
+    ) -> Result<(Inventory, Option<ChangeTable>), ChipError> {
         self.validate_admission(buy_in, circulating)?;
         match &self.distribution {
-            Distribution::Custom(inventory) => Ok(inventory.clone()),
+            Distribution::Custom(inventory) => Ok((inventory.clone(), None)),
             Distribution::Automatic => {
-                let solver = ChangeTable::automatic(buy_in.value(), self.cap)?;
+                let initial_solver = ChangeTable::automatic(buy_in.value(), self.cap)?;
+                let solver = ChangeTable::automatic(self.bounds.maximum.value(), self.cap)?;
                 let mut remaining = buy_in.value();
                 let mut counts = Vec::with_capacity(solver.denominations().values().len());
-                for &value in solver.denominations().values() {
+                for &value in initial_solver.denominations().values() {
                     let reserve = if value == 1 {
                         20
                     } else if value <= self.bounds.big_blind.value() {
@@ -145,11 +155,13 @@ impl ChipConfig {
                 }
                 for (count, extra) in counts
                     .iter_mut()
-                    .zip(solver.counts(ChipAmount::new(remaining)?)?)
+                    .zip(initial_solver.counts(ChipAmount::new(remaining)?)?)
                 {
                     *count = count.checked_add(extra).ok_or(ChipError::CountOverflow)?;
                 }
-                Inventory::new(solver.denominations(), &counts, self.cap)
+                counts.resize(solver.denominations().values().len(), 0);
+                let inventory = Inventory::new(solver.denominations(), &counts, self.cap)?;
+                Ok((inventory, Some(solver)))
             }
         }
     }

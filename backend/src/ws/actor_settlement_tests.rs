@@ -6,6 +6,9 @@ use crate::{
 use futures_util::FutureExt;
 use tokio::sync::oneshot;
 
+#[path = "actor_durable_retry_tests.rs"]
+mod durable_retry_tests;
+
 impl Fixture {
     pub(super) async fn verify(
         mut self,

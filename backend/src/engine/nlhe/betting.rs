@@ -1,10 +1,12 @@
 //! Pure, transactional NLHE actions with per-player cumulative reopening.
 
 mod action;
+mod departure;
 mod legal;
 mod round;
 
 pub use action::{Action, ActionRequest, BettingError};
+pub use departure::{ActionOpportunity, DepartureOutcome};
 pub use legal::LegalActions;
 pub(super) use round::progress;
 pub use round::{BettingEnd, BettingPhase, BettingRound};
@@ -13,7 +15,6 @@ use crate::engine::{
     chips::{ChipError, Payment},
     ids::PlayerId,
     money::ChipAmount,
-    nlhe::settlement::PreparedOutcome,
     nlhe::state::NlheState,
     types::PlayerStatus,
 };
@@ -45,9 +46,18 @@ impl NlheState {
                     counts,
                 });
             player.inventory = match &actor.inventory {
-                Some(inventory) => Some(
-                    inventory.pay(payment, request.solver.ok_or(BettingError::MissingSolver)?)?,
-                ),
+                Some(inventory) => {
+                    let (remaining, paid) = inventory
+                        .transfer(payment, request.solver.ok_or(BettingError::MissingSolver)?)?;
+                    player.contribution_inventory = Some(
+                        actor
+                            .contribution_inventory
+                            .as_ref()
+                            .ok_or(ChipError::InventoryMismatch)?
+                            .merge(&paid)?,
+                    );
+                    Some(remaining)
+                }
                 None => match payment {
                     Payment::Automatic(_) => None,
                     Payment::Manual { .. } => return Err(ChipError::NumericSelection.into()),
@@ -94,9 +104,7 @@ impl NlheState {
             .copied()
             .chain(request.solver)
             .collect();
-        if let Some(outcome) = PreparedOutcome::at_terminal(&candidate, &solvers)? {
-            self.lifecycle.resolve(outcome)?;
-        }
+        self.accept_terminal(&candidate, &solvers)?;
         self.hand = Some(candidate);
         Ok(())
     }

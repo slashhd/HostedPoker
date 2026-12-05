@@ -58,6 +58,9 @@ wire_struct!(SeatView, "Public seat with exact canonical balances; no hole cards
 wire_struct!(PotView, "Public pot value and eligibility; visuals never decide awards.", {
     amount: ChipAmount, eligible_player_ids: Vec<PlayerId>,
 });
+wire_struct!(BlindSeats, "Stable physical blind seats for the dealt hand, including short blinds.", {
+    small: SeatIndex, big: SeatIndex,
+});
 wire_enum!(LegalAction, "Recipient-only legal actions with total-street betting bounds.", {
     Fold {}, Check {}, Call { debit: ChipAmount },
     Bet { minimum_to_amount: ChipAmount, maximum_to_amount: ChipAmount },
@@ -68,10 +71,18 @@ wire_struct!(RecipientView, "Only the authorized recipient's cards and legal act
     player_id: PlayerId, own_cards: Vec<VisibleCard>, legal_actions: Vec<LegalAction>,
 });
 wire_struct!(ShowdownReveal, "Only an engine-approved post-betting showdown reveal.", {
-    player_id: PlayerId, cards: Vec<VisibleCard>,
+    player_id: PlayerId, cards: Vec<VisibleCard>, category: HandCategory,
+});
+wire_enum!(HandCategory, "Best five-card category for a revealed showdown hand.", {
+    HighCard {}, Pair {}, TwoPair {}, ThreeOfAKind {}, Straight {}, Flush {},
+    FullHouse {}, FourOfAKind {}, StraightFlush {},
 });
 wire_struct!(TurnView, "Server-owned action opportunity and absolute deadline.", {
     turn_id: TurnId, player_id: PlayerId, deadline: UnixMillis,
+});
+wire_struct!(ResultHoldView, "Server-owned durable result hold; only active dealt members may vote.", {
+    hand_id: HandId, deadline: UnixMillis, required_votes: OccupiedSeats,
+    voted_player_ids: Vec<PlayerId>, can_vote: bool,
 });
 wire_enum!(SettlementStatus, "Pending settlements cannot carry final awards.", {
     None {}, Pending { hand_id: HandId }, Failed { hand_id: HandId }, Committed { hand_id: HandId },
@@ -90,11 +101,13 @@ wire_enum!(ChipMovement, "Presentation-only movements with stable IDs; never bal
 });
 wire_struct!(RoomSnapshot, "Recipient-specific full snapshot produced through `RoomAdapter::project_for`.", {
     room_id: RoomId, incarnation_id: IncarnationId, revision: Revision,
-    settings: RoomSettings, admin_id: PlayerId, seats: Vec<SeatView>,
+    settings: RoomSettings, access: super::access::RoomAccess, admin_id: PlayerId, seats: Vec<SeatView>,
     board: Vec<VisibleCard>, pots: Vec<PotView>, phase: Phase,
-    hand_id: Option<HandId>, turn: Option<TurnView>, server_time: UnixMillis,
+    pot_inventory: Option<Vec<ChipSelection>>,
+    hand_id: Option<HandId>, blinds: Option<BlindSeats>, turn: Option<TurnView>, server_time: UnixMillis,
     recipient: RecipientView, showdown_reveals: Vec<ShowdownReveal>,
     settlement: SettlementStatus, last_result: Option<CommittedResult>, movements: Vec<ChipMovement>,
+    result_hold: Option<ResultHoldView>,
 });
 wire_struct!(RoomSummary, "Discoverable public room metadata; protected rooms expose only a locked flag.", {
     room_id: RoomId, incarnation_id: IncarnationId, code: String, name: String,

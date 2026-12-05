@@ -1,8 +1,18 @@
 //! Per-player reopening and transactional rejection through the public engine seam.
 
+#[path = "betting_rounds/action_order.rs"]
+mod action_order;
 mod betting_support;
 #[path = "betting_rounds/boundaries.rs"]
 mod boundaries;
+#[path = "betting_rounds/dead_contribution_layers.rs"]
+mod dead_contribution_layers;
+#[path = "betting_rounds/departure.rs"]
+mod departure;
+#[path = "betting_rounds/departure_accounting.rs"]
+mod departure_accounting;
+#[path = "betting_rounds/departure_terminal.rs"]
+mod departure_terminal;
 #[path = "betting_rounds/edges.rs"]
 mod edges;
 #[path = "betting_rounds/inventory.rs"]

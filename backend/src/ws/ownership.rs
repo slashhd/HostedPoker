@@ -23,12 +23,14 @@ pub(super) struct AdmissionRequest {
     pub session: SessionLease,
     pub lease: SeatLease,
     pub amount: Option<ChipAmount>,
+    pub access: super::access::AdmissionAccess,
     pub reply: oneshot::Sender<Result<bool, AdmissionError>>,
 }
 
 #[derive(Debug)]
 pub(super) struct RoomOwner {
     pub settings: RoomSettings,
+    pub access: super::access::AccessPolicy,
     pub state: OwnerState,
 }
 
@@ -39,6 +41,7 @@ pub(super) enum OwnerState {
         port: Arc<dyn AdmissionPort>,
         transport: Option<Arc<dyn super::transport::TransportPort>>,
         seats: BTreeMap<PlayerId, SeatView>,
+        ingress: BTreeMap<PlayerId, Arc<super::ingress::IngressGate>>,
         circulating: ChipAmount,
     },
     Stopped,
@@ -48,12 +51,32 @@ pub(super) enum OwnerState {
 }
 
 impl RoomOwner {
+    pub fn ingress(
+        &self,
+        player: PlayerId,
+    ) -> Result<Arc<super::ingress::IngressGate>, super::commands::ActorError> {
+        self.seat(player)
+            .map_err(|_| super::commands::ActorError::Forbidden)?;
+        match &self.state {
+            OwnerState::Lobby(members) => members
+                .seats
+                .get(&player)
+                .map(|member| Arc::clone(&member.ingress)),
+            OwnerState::Running { ingress, .. } => ingress.get(&player).map(Arc::clone),
+            OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => None,
+        }
+        .ok_or(super::commands::ActorError::Forbidden)
+    }
+
     pub fn seat(&self, player: PlayerId) -> Result<SeatView, AdmissionError> {
         match &self.state {
             OwnerState::Lobby(members) => {
                 members.seats.get(&player).map(|member| member.seat.clone())
             }
-            OwnerState::Running { seats, .. } => seats.get(&player).cloned(),
+            OwnerState::Running { seats, ingress, .. } => seats
+                .get(&player)
+                .filter(|_| ingress.contains_key(&player))
+                .cloned(),
             OwnerState::Stopped | OwnerState::IntentionalClosed { .. } => None,
         }
         .ok_or(AdmissionError::Room)
@@ -74,10 +97,13 @@ impl Room {
     pub(super) async fn admit(&self, request: AdmissionRequest) -> Result<bool, AdmissionError> {
         let receiver = {
             let mut owner = self.owner.lock().map_err(|_| AdmissionError::Unavailable)?;
-            let RoomOwner { settings, state } = &mut *owner;
+            owner.access.check(&request.access)?;
+            let RoomOwner {
+                settings, state, ..
+            } = &mut *owner;
             match state {
                 OwnerState::Lobby(members) => {
-                    let result = Self::admit_lobby(settings, members, request);
+                    let result = Self::admit_lobby(self.identity, (settings, members), request);
                     drop(owner);
                     if matches!(result, Ok(true)) {
                         self.notify_lobby();
@@ -98,10 +124,11 @@ impl Room {
     }
 
     fn admit_lobby(
-        settings: &RoomSettings,
-        members: &mut Members,
+        identity: super::RoomIdentity,
+        lobby: (&RoomSettings, &mut Members),
         request: AdmissionRequest,
     ) -> Result<bool, AdmissionError> {
+        let (settings, members) = lobby;
         if !request.session.is_valid() {
             return Err(AuthError::Session.into());
         }
@@ -134,6 +161,11 @@ impl Room {
         members.seats.insert(
             player,
             Member {
+                ingress: super::ingress::IngressGate::new(
+                    identity,
+                    player,
+                    members.next_presence_order,
+                ),
                 seat: SeatView {
                     index,
                     player_id: player,

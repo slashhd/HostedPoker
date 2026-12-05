@@ -15,10 +15,11 @@ use rand_chacha::ChaCha20Rng;
 fn board_tie_excludes_folded_money_from_eligibility_but_not_pots() -> TestResult {
     let mut table = table(&[1, 101, 203, 307, 401])?;
     start(&mut table, 33)?;
+    act(&mut table, 1, Action::Fold)?;
+    act(&mut table, 2, Action::Check)?;
     act(&mut table, 3, Action::AllIn)?;
     act(&mut table, 4, Action::AllIn)?;
     act(&mut table, 0, Action::Call)?;
-    act(&mut table, 1, Action::Fold)?;
 
     act(&mut table, 2, Action::Call)?;
 
@@ -72,7 +73,8 @@ fn commit_preserves_reservations_next_hand_flags_and_frozen_zero_net_departures(
     let mut table = table(&[100, 100, 100])?;
     start(&mut table, 31)?;
     let snapshot = table.hand().ok_or("hand")?.snapshot().clone();
-    act(&mut table, 0, Action::Fold)?;
+    act(&mut table, 1, Action::Fold)?;
+    act(&mut table, 2, Action::Check)?;
     table.set_availability(seat(0), Availability::SittingOut)?;
     table.set_seat(
         seat(5),
@@ -82,7 +84,7 @@ fn commit_preserves_reservations_next_hand_flags_and_frozen_zero_net_departures(
             Availability::Waiting,
         )?),
     )?;
-    act(&mut table, 1, Action::Fold)?;
+    act(&mut table, 0, Action::Fold)?;
     let frozen = table.pending_outcome().ok_or("pending")?.clone();
     let reserved = table.seats().get(5).ok_or("reserved")?.clone();
 

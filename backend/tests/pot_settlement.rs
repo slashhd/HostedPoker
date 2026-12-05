@@ -93,9 +93,9 @@ fn folded_winners_and_duplicate_or_unconfirmed_awards_are_rejected() -> TestResu
         table.commit_outcome(receipt),
         Err(EngineError::OutcomeNotPending)
     );
-    act(&mut table, 0, Action::Fold)?;
-
     act(&mut table, 1, Action::Fold)?;
+    act(&mut table, 2, Action::Check)?;
+    act(&mut table, 0, Action::Fold)?;
 
     let pending = table.pending_outcome().ok_or("pending")?.clone();
     let outcome = pending.settlement();

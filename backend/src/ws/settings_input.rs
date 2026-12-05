@@ -32,6 +32,7 @@ pub fn convert(settings: settings::RoomSettings) -> Result<RoomSettings, Setting
         TurnTimer::Seconds15 {} => 15,
         TurnTimer::Seconds30 {} => 30,
         TurnTimer::Seconds60 {} => 60,
+        TurnTimer::Custom { seconds } => seconds,
     };
     Ok(RoomSettings::parse(RoomSettingsInput {
         name: settings.name,

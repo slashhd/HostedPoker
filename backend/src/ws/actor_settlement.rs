@@ -5,9 +5,11 @@ use super::{
     settlement_port::{SettlementReceipt, SettlementRequest},
 };
 use crate::{
+    db::hands::{CompletedAt, CompletionMetadata, FrozenHand, IncarnationId},
     engine::outcome::{GameOutcome, OutcomeIdentity},
     protocol::events::ChangeKind,
 };
+use std::sync::Arc;
 use tokio::sync::{mpsc::error::TrySendError, oneshot};
 
 pub(super) enum SettlementTracker {
@@ -54,10 +56,59 @@ impl SettlementTracker {
 }
 
 impl<Engine: RoomGame> RoomActor<Engine> {
+    /// Installs the shared durable port immediately after attach, before spawning.
+    pub(crate) fn enable_durable_settlements(
+        &mut self,
+        sender: tokio::sync::mpsc::Sender<SettlementRequest>,
+        clock: Arc<dyn crate::auth::Clock>,
+    ) {
+        self.settlements = sender;
+        self.settlement_clock = Some(clock);
+    }
+
+    fn freeze_settlement(&mut self) -> Result<(), ActorError> {
+        self.retain_settlement()?;
+        if self.frozen_hand.is_some() {
+            return Ok(());
+        }
+        let Some(clock) = &self.settlement_clock else {
+            return Ok(());
+        };
+        let completed_at = CompletedAt::new(clock.now().map_err(|_| ActorError::Busy)?.seconds())
+            .map_err(|_| ActorError::Busy)?;
+        let metadata = CompletionMetadata {
+            room_id: self.room.identity.room_id,
+            incarnation_id: IncarnationId(self.room.identity.incarnation_id),
+            completed_at,
+        };
+        let outcome = self.engine.pending_outcome().ok_or(ActorError::Invariant)?;
+        self.frozen_hand = Some(Arc::new(
+            FrozenHand::new(metadata, outcome.settlement()).map_err(|_| ActorError::Busy)?,
+        ));
+        self.retain_settlement()
+    }
+
+    fn retain_settlement(&self) -> Result<(), ActorError> {
+        if let Some(ledger) = &self.completion_ledger {
+            let outcome = self.engine.pending_outcome().ok_or(ActorError::Invariant)?;
+            ledger.lock().map_err(|_| ActorError::Invariant)?.record(
+                super::runtime::durable::PendingCompletion {
+                    identity: super::runtime::UnfrozenCompletion {
+                        room: self.room.identity,
+                        outcome: outcome.settlement().identity(),
+                    },
+                    frozen_hand: self.frozen_hand.clone(),
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     pub(super) fn retry_settlement(
         &mut self,
     ) -> Result<crate::engine::money::Revision, ActorError> {
         let identity = self.settlement.failed().ok_or(ActorError::Settling)?;
+        self.freeze_settlement()?;
         let outcome = self
             .engine
             .pending_outcome()
@@ -74,6 +125,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         self.settlements
             .try_send(SettlementRequest {
                 outcome: outcome.clone(),
+                frozen_hand: self.frozen_hand.clone(),
                 reply,
             })
             .map_err(|error| match error {
@@ -88,6 +140,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn submit_settlement(&mut self) -> Result<(), ActorError> {
+        if self.engine.settlement_planning() {
+            return self.retain_planning();
+        }
         let Some(outcome) = self.engine.pending_outcome() else {
             return Ok(());
         };
@@ -96,15 +151,35 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         if self.settlement.identity() == Some(identity) {
             return Ok(());
         }
+        if self.freeze_settlement().is_err() {
+            self.settlement = SettlementTracker::Failed(identity);
+            self.room.notify_lobby();
+            self.publish_transport(ChangeKind::StateChanged);
+            return Ok(());
+        }
+        let outcome = self
+            .engine
+            .pending_outcome()
+            .ok_or(ActorError::Invariant)?
+            .settlement();
         let (reply, receiver) = oneshot::channel();
         self.settlement = match self.settlements.try_send(SettlementRequest {
             outcome: outcome.clone(),
+            frozen_hand: self.frozen_hand.clone(),
             reply,
         }) {
             Ok(()) => SettlementTracker::InFlight { identity, receiver },
-            Err(TrySendError::Closed(_)) => SettlementTracker::Unconfirmed(identity),
-            Err(TrySendError::Full(_)) => return Err(ActorError::Invariant),
+            Err(TrySendError::Closed(_)) if self.settlement_clock.is_none() => {
+                SettlementTracker::Unconfirmed(identity)
+            }
+            Err(TrySendError::Full(_) | TrySendError::Closed(_)) => {
+                SettlementTracker::Failed(identity)
+            }
         };
+        if self.settlement.failed().is_some() {
+            self.room.notify_lobby();
+            self.publish_transport(ChangeKind::StateChanged);
+        }
         Ok(())
     }
 
@@ -132,10 +207,18 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         match receipt {
             Ok(SettlementReceipt::Succeeded(received)) if received == expected => {
                 let transition = self.prepare_transition()?;
+                let result_hold = self.prepare_result_hold()?;
                 self.engine.commit_outcome(received)?;
+                self.frozen_hand = None;
+                let released = self.release_retired_members()?;
                 self.settlement = SettlementTracker::Idle;
                 self.committed_control();
+                self.result_hold = result_hold;
                 self.finish_transition(transition, ChangeKind::HandCompleted)?;
+                drop(released);
+                if self.members.is_empty() {
+                    self.arm_empty()?;
+                }
             }
             Ok(SettlementReceipt::Failed) => {
                 let revision = self

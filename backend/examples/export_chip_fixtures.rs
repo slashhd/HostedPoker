@@ -109,6 +109,7 @@ fn fixtures() -> Result<Value, Box<dyn Error>> {
         payments.push(json!({"debit": debit.to_string(), "selection": selection,
             "physical": outcome(owned.pay(payment, &table)), "numeric": numeric}));
     }
+    let transfers = transfer_fixtures()?;
     let amounts = [
         "0",
         "9223372036854775807",
@@ -127,9 +128,44 @@ fn fixtures() -> Result<Value, Box<dyn Error>> {
         .map(|values| json!({"values": values.iter().map(u64::to_string).collect::<Vec<_>>(), "valid": Denominations::new(&values).is_ok()}));
     Ok(
         json!({"changes": changes, "admissions": admissions, "playable": playable, "customAdmissions": custom_admissions,
-        "payments": payments, "amounts": amounts, "invalidDenominations": invalid_denominations,
+        "payments": payments, "transfers": transfers, "amounts": amounts, "invalidDenominations": invalid_denominations,
         "maximumChange": {"values": ["1", "3", "4"], "cap": "1000000", "amount": "1000000", "counts": table.counts(ChipAmount::new(1_000_000)?)?}}),
     )
+}
+
+fn transfer_fixtures() -> Result<Vec<Value>, ChipError> {
+    let mut transfers = Vec::new();
+    for (values, counts, debit, selection) in [
+        (&[1, 4, 6, 9, 20][..], &[0, 3, 0, 1, 0][..], 12, None),
+        (&[1, 4, 6, 9, 20][..], &[0, 2, 2, 1, 0][..], 14, None),
+        (
+            &[1, 4, 6, 9, 20][..],
+            &[7, 3, 0, 2, 0][..],
+            12,
+            Some(vec![0, 3, 0, 1, 0]),
+        ),
+        (&[1, 3, 4][..], &[7, 2, 3][..], 6, Some(vec![6, 0, 2])),
+        (&[1, 3, 4][..], &[7, 2, 3][..], 0, Some(vec![3, 0, 1])),
+        (&[1, 3, 4][..], &[0, 0, 3][..], 2, Some(vec![0, 0, 2])),
+    ] {
+        let denominations = Denominations::new(values)?;
+        let transfer_cap = CirculatingCap::new(1000)?;
+        let solver = ChangeTable::custom(&denominations, transfer_cap)?;
+        let owned = Inventory::new(&denominations, counts, transfer_cap)?;
+        let debit_amount = ChipAmount::new(debit)?;
+        let payment = selection
+            .as_ref()
+            .map_or(Payment::Automatic(debit_amount), |counts| Payment::Manual {
+                debit: debit_amount,
+                counts,
+            });
+        transfers.push(
+            json!({"values": values.iter().map(u64::to_string).collect::<Vec<_>>(),
+            "counts": counts, "cap": "1000", "debit": debit.to_string(), "selection": selection,
+            "result": outcome(owned.pay(payment, &solver))}),
+        );
+    }
+    Ok(transfers)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {

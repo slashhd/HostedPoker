@@ -1,6 +1,9 @@
 //! Immutable prepared accounting and exact bank inventories; no public awards.
 
 mod awards;
+mod escrow;
+#[cfg(test)]
+mod tests;
 
 use super::{betting::BettingPhase, pots::Pot, seating::SeatIndex, state::HandState};
 use crate::engine::{
@@ -12,7 +15,8 @@ use crate::engine::{
     outcome::{GameOutcome, PayloadHash, PendingOutcome},
 };
 
-/// Preparation failures leave the action, board, chips and lifecycle unchanged.
+/// Initial preparation failures reject atomically; later planning failures keep
+/// the accepted terminal frozen without publishing a payout.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SettlementError {
     /// A frozen hand violated a legal terminal or eligibility invariant.
@@ -92,48 +96,76 @@ impl PreparedOutcome {
     pub fn players(&self) -> &[SettledPlayer] {
         &self.players
     }
+}
 
+/// Accounting is captured once; only physical allocation can remain unfinished.
+#[derive(Debug)]
+pub(super) struct SettlementPlan {
+    accounting: PendingOutcome,
+    pots: Vec<Pot>,
+    allocation: escrow::Allocation,
+    failure: Option<SettlementError>,
+}
+
+#[derive(Debug)]
+pub(super) enum TerminalPreparation {
+    Ready(PreparedOutcome),
+    Planning(Box<SettlementPlan>),
+}
+
+impl TerminalPreparation {
     pub(super) fn at_terminal(
         hand: &HandState,
         solvers: &[&ChangeTable],
+        sliced: bool,
     ) -> Result<Option<Self>, SettlementError> {
         let terminal = match hand.betting().phase() {
             BettingPhase::Acting(_) => return Ok(None),
             BettingPhase::Complete(terminal) => terminal,
         };
         let (pots, results) = awards::distribute(hand, terminal)?;
-        let players = hand
-            .players()
-            .iter()
-            .zip(&results)
-            .map(|(player, result)| {
-                let inventory = match player.inventory() {
-                    None => None,
-                    Some(inventory) => {
-                        let solver = solvers
-                            .iter()
-                            .find(|solver| solver.denominations() == inventory.denominations())
-                            .ok_or(SettlementError::MissingSolver)?;
-                        Some(
-                            inventory
-                                .credit(result.award().checked_add(result.refund())?, solver)?,
-                        )
-                    }
-                };
-                Ok(SettledPlayer {
-                    seat: player.seat(),
-                    player_id: result.player_id(),
-                    stack: result.end_stack(),
-                    inventory,
-                })
-            })
-            .collect::<Result<Vec<_>, SettlementError>>()?;
+        let allocation = escrow::Allocation::new(hand, &results, solvers)?;
         let accounting =
             PendingOutcome::new(hand.snapshot().clone(), results, &PayloadHash::sha256)?;
-        Ok(Some(Self {
+        let mut plan = SettlementPlan {
             accounting,
             pots,
-            players,
-        }))
+            allocation,
+            failure: None,
+        };
+        if sliced && !plan.allocation.ready() {
+            return Ok(Some(Self::Planning(Box::new(plan))));
+        }
+        // Native consumers retain synchronous completion. Only the live bridge
+        // opts into bounded continuations; it must not submit before Ready.
+        loop {
+            if let Some(outcome) = plan.advance(hand, solvers)? {
+                return Ok(Some(Self::Ready(outcome)));
+            }
+        }
+    }
+}
+
+impl SettlementPlan {
+    pub(super) fn advance(
+        &mut self,
+        hand: &HandState,
+        solvers: &[&ChangeTable],
+    ) -> Result<Option<PreparedOutcome>, SettlementError> {
+        if let Some(error) = &self.failure {
+            return Err(error.clone());
+        }
+        match self.allocation.advance(hand, solvers) {
+            Ok(players) => Ok(players.map(|players| PreparedOutcome {
+                accounting: self.accounting.clone(),
+                pots: self.pots.clone(),
+                players,
+            })),
+            Err(error) => {
+                // A failed continuation is retained, never restarted or exchanged.
+                self.failure = Some(error.clone());
+                Err(error)
+            }
+        }
     }
 }

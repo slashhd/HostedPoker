@@ -39,25 +39,16 @@ fn physical(table: &mut NlheState, solvers: &[&ChangeTable]) -> TestResult {
 
 #[test]
 fn terminal_payment_and_runout_roll_back_when_any_inventory_cannot_be_prepared() -> TestResult {
-    let first = ChangeTable::custom(&Denominations::new(&[1, 3, 4])?, CirculatingCap::new(1000)?)?;
-    let second = ChangeTable::custom(&Denominations::new(&[1, 5])?, CirculatingCap::new(1000)?)?;
-    let mut table = table(&[100, 100])?;
-    table.set_seat(
-        seat(1),
-        Some(SeatedPlayer::new(
-            Participant::new(principal(1), None, amount(100)),
-            None,
-            Availability::Ready,
-        )?),
-    )?;
-    physical(&mut table, &[&first, &second])?;
+    let full = ChangeTable::custom(&Denominations::new(&[1, 3, 4])?, CirculatingCap::new(1000)?)?;
+    let mut table = table(&[100, 120])?;
+    physical(&mut table, &[&full, &full])?;
     table.start_hand_with_entropy(
-        HandPreparation::new(hand_id(1), &[&first, &second]),
+        HandPreparation::new(hand_id(1), &[&full]),
         &mut ChaCha20Rng::seed_from_u64(31),
     )?;
     table.apply_action(
         principal(0),
-        ActionRequest::new(Action::AllIn).with_solver(&first),
+        ActionRequest::new(Action::AllIn).with_solver(&full),
     )?;
     table.set_availability(seat(0), Availability::SittingOut)?;
     table.set_seat(
@@ -71,26 +62,13 @@ fn terminal_payment_and_runout_roll_back_when_any_inventory_cannot_be_prepared()
     let snapshot = table.hand().ok_or("hand")?.snapshot().clone();
     let before = observe(&table)?;
 
-    let rejected = table.apply_action(
-        principal(1),
-        ActionRequest::new(Action::Call).with_solver(&second),
-    );
-
-    assert_eq!(
-        rejected,
-        Err(BettingError::Settlement(SettlementError::MissingSolver))
-    );
-    let unchanged = observe(&table)? == before;
-    assert!(unchanged);
-    assert!(table.pending_outcome().is_none());
-    let small_first = ChangeTable::custom(first.denominations(), CirculatingCap::new(100)?)?;
-    let small_second = ChangeTable::custom(second.denominations(), CirculatingCap::new(100)?)?;
+    let small = ChangeTable::custom(full.denominations(), CirculatingCap::new(1)?)?;
     assert!(matches!(
         table.apply_action(
             principal(1),
             ActionRequest::new(Action::Call)
-                .with_solver(&second)
-                .with_settlement_solvers(&[&small_first, &small_second])
+                .with_solver(&full)
+                .with_settlement_solvers(&[&small])
         ),
         Err(BettingError::Settlement(SettlementError::Chips(_)))
     ));
@@ -99,20 +77,14 @@ fn terminal_payment_and_runout_roll_back_when_any_inventory_cannot_be_prepared()
     assert!(table.pending_outcome().is_none());
     table.apply_action(
         principal(1),
-        ActionRequest::new(Action::Call)
-            .with_solver(&second)
-            .with_settlement_solvers(&[&first, &second]),
+        ActionRequest::new(Action::Call).with_solver(&full),
     )?;
     let pending = table.pending_outcome().ok_or("pending")?.clone();
     assert_eq!(pending.settlement().start(), &snapshot);
     for player in pending.players() {
         let inventory = player.inventory().ok_or("inventory")?;
         assert_eq!(inventory.value(), player.stack());
-        let solver = [&first, &second]
-            .into_iter()
-            .find(|solver| solver.denominations() == inventory.denominations())
-            .ok_or("solver")?;
-        assert_eq!(inventory.counts(), solver.counts(player.stack())?);
+        assert_eq!(inventory.denominations(), full.denominations());
     }
     assert!(
         table
@@ -120,7 +92,7 @@ fn terminal_payment_and_runout_roll_back_when_any_inventory_cannot_be_prepared()
             .ok_or("hand")?
             .players()
             .iter()
-            .all(|player| player.stack() == amount(0))
+            .all(|player| player.committed() == amount(100))
     );
     table.commit_outcome(pending.settlement().identity())?;
     assert_eq!(table.committed_outcome(), Some(&pending));

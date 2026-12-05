@@ -15,9 +15,9 @@ use openholdem_backend::engine::{
 #[test]
 fn heads_up_and_multiway_blind_order_are_correct() -> TestResult {
     for (occupied, expected) in [
-        (vec![0, 1], (0, 0, 1, 0, 1)),
-        (vec![0, 2, 5], (0, 2, 5, 0, 2)),
-        (vec![1, 3, 4, 5], (1, 3, 4, 5, 3)),
+        (vec![0, 1], (0, 0, 1, 0, 0)),
+        (vec![0, 2, 5], (0, 2, 5, 2, 2)),
+        (vec![1, 3, 4, 5], (1, 3, 4, 3, 3)),
     ] {
         let mut table = table(6)?;
         for &index in &occupied {

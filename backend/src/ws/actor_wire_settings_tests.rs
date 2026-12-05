@@ -23,6 +23,14 @@ use tokio::sync::{Semaphore, oneshot};
 #[path = "wire_settings_tests.rs"]
 mod ownership_tests;
 
+#[path = "ingress_tests.rs"]
+mod ingress_tests;
+
+#[path = "actor_leave_tests.rs"]
+mod leave_tests;
+#[path = "actor_retirement_tests.rs"]
+mod retirement_tests;
+
 fn command(value: u128) -> CommandId {
     CommandId(crate::engine::ids::CommandId::from_uuid(
         uuid::Uuid::from_u128(value),

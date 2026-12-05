@@ -198,15 +198,14 @@ async fn all_in_player_is_never_timed_out_while_other_players_check() -> TestRes
     let before = poker.start().await?;
     let all_in = third.handle.seat()?.player_id;
     poker.act(&before, Action::Call).await?;
-    let second = poker.snapshot().await?;
-    poker.act(&second, Action::Call).await?;
-    let last = poker.snapshot().await?;
+    let big_blind = poker.snapshot().await?;
+    assert_eq!(big_blind.turn.ok_or(ActorError::Stale)?.player, all_in);
     poker
         .handle
         .action::<NlheAdapter>(
             &third.handle,
             (
-                context(&last)?,
+                context(&big_blind)?,
                 NlheAction {
                     action: Action::AllIn,
                     selection: None,

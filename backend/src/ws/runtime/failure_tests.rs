@@ -43,6 +43,7 @@ async fn factory_rejection_retires_publication_and_releases_creator_lease()
                 address,
             },
             CreateRoom {
+                hidden: false,
                 settings: settings.clone(),
                 password: None,
             },
@@ -64,6 +65,7 @@ async fn factory_rejection_retires_publication_and_releases_creator_lease()
         .create(
             AdmissionContext { token, address },
             CreateRoom {
+                hidden: false,
                 settings,
                 password: None,
             },

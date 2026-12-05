@@ -13,6 +13,44 @@ use openholdem_backend::protocol::{
 use serde_json::json;
 
 #[test]
+fn blind_seats_require_exact_bounded_shape_or_explicit_null() -> Result<(), Box<dyn Error>> {
+    use openholdem_backend::protocol::{dto::views::RoomSnapshot, events::ServerMessage};
+    let snapshot = fixtures()?
+        .server
+        .into_iter()
+        .find_map(|message| match message {
+            ServerMessage::RoomSnapshot { snapshot, .. } => Some(snapshot),
+            _ => None,
+        })
+        .ok_or("snapshot fixture")?;
+    let encoded = serde_json::to_value(snapshot)?;
+    assert_eq!(encoded.get("blinds"), Some(&json!({"small":0,"big":1})));
+    for blinds in [json!(null), json!({"small":9,"big":0})] {
+        let mut value = encoded.clone();
+        *value.get_mut("blinds").ok_or("blinds fixture")? = blinds;
+        assert!(serde_json::from_value::<RoomSnapshot>(value).is_ok());
+    }
+    for blinds in [
+        json!({"small":0}),
+        json!({"small":0,"big":10}),
+        json!({"small":-1,"big":1}),
+        json!({"small":"0","big":1}),
+        json!({"small":0,"big":1,"button":0}),
+    ] {
+        let mut value = encoded.clone();
+        *value.get_mut("blinds").ok_or("blinds fixture")? = blinds;
+        assert!(serde_json::from_value::<RoomSnapshot>(value).is_err());
+    }
+    let mut missing = encoded;
+    missing
+        .as_object_mut()
+        .ok_or("snapshot object")?
+        .remove("blinds");
+    assert!(serde_json::from_value::<RoomSnapshot>(missing).is_err());
+    Ok(())
+}
+
+#[test]
 fn guest_stats_error_round_trips_without_saved_history() -> Result<(), Box<dyn Error>> {
     use openholdem_backend::protocol::dto::{counts::V1, rest::RestResponse};
     let response = RestResponse::Error {

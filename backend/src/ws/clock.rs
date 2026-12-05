@@ -19,9 +19,37 @@ impl MonotonicClock for TokioClock {
     }
 }
 
+pub(super) fn valid_duration(seconds: u32) -> bool {
+    (1..=600).contains(&seconds)
+}
+
 pub(super) fn deadline(now: Instant, seconds: u32) -> Option<Instant> {
-    match seconds {
-        15 | 30 | 60 => now.checked_add(Duration::from_secs(u64::from(seconds))),
-        _ => None,
+    if !valid_duration(seconds) {
+        return None;
+    }
+    now.checked_add(Duration::from_secs(u64::from(seconds)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deadline_uses_exact_whole_seconds_including_custom_durations() {
+        let now = Instant::now();
+        for seconds in [1, 15, 30, 45, 60, 61, 600] {
+            assert_eq!(
+                deadline(now, seconds),
+                now.checked_add(Duration::from_secs(u64::from(seconds)))
+            );
+        }
+    }
+
+    #[test]
+    fn deadline_rejects_out_of_range_durations() {
+        let now = Instant::now();
+        for seconds in [0, 601, u32::MAX] {
+            assert_eq!(deadline(now, seconds), None);
+        }
     }
 }

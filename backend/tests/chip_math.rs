@@ -24,7 +24,8 @@ fn custom_change_is_optimal_and_manual_change_conserves_value() -> Result<(), Ch
     )?;
 
     assert_eq!(table.counts(ChipAmount::new(6)?)?, [0, 2, 0]);
-    assert_eq!(remaining.counts(), [0, 2, 1]);
+    // Break one chip worth four to pay two and return two in change.
+    assert_eq!(remaining.counts(), [2, 0, 2]);
     assert_eq!(remaining.value().value(), 10);
     assert_eq!(inventory.value().value(), 12);
     Ok(())

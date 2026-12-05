@@ -96,6 +96,7 @@ impl Fixture {
 
 pub fn creation(name: &str) -> Result<CreateRoom> {
     Ok(CreateRoom {
+        hidden: false,
         settings: RoomSettings::parse(RoomSettingsInput::defaults(name)?)?,
         password: None,
     })

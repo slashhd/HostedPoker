@@ -72,12 +72,24 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         let mut wire = self.projector.ok_or(ActorError::Invariant)?(
             snapshot,
             &RoomFacts {
+                access: self
+                    .room
+                    .owner
+                    .lock()
+                    .map_err(|_| ActorError::Invariant)?
+                    .access
+                    .view(&self.room.code),
                 settings: self.settings.clone(),
                 admin,
                 seats,
             },
         )?;
         wire.phase = phase;
+        wire.result_hold = self
+            .result_hold
+            .as_ref()
+            .map(|hold| hold.view(session.principal().player_id()))
+            .transpose()?;
         if let Some(identity) = self.settlement.failed() {
             wire.settlement = crate::protocol::dto::views::SettlementStatus::Failed {
                 hand_id: identity.hand_id().into(),
@@ -102,6 +114,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     }
 
     pub(super) fn wire(&mut self, request: WireRequest<crate::protocol::dto::PlayerAction>) {
+        if !self.record_delivery(&request.delivery) {
+            return;
+        }
         let result =
             self.authorize(&request.session)
                 .and_then(|_| match request.operation {
@@ -127,6 +142,9 @@ impl<Engine: RoomGame> RoomActor<Engine> {
                         Ok(self.revision)
                     }
                     Operation::Start => self.start(&request.session),
+                    Operation::SkipResult(hand) => self.skip_result(&request.session, hand),
+                    Operation::SetSitOut(sit_out) => self.set_sit_out(&request.session, sit_out),
+                    Operation::LeaveRoom(_) => Err(ActorError::Invariant),
                     Operation::Pause => self.administer(&request.session, AdminCommand::Pause),
                     Operation::Resume => self.administer(&request.session, AdminCommand::Resume),
                     Operation::Close => self

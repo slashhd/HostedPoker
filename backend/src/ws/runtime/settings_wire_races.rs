@@ -7,6 +7,48 @@ use futures_util::{SinkExt, StreamExt};
 use std::sync::atomic::Ordering;
 use tokio_tungstenite::tungstenite::Message;
 
+pub(super) async fn sit_out(fixture: &mut Fixture) -> Result {
+    fixture.command("update_settings", 20).await?;
+    fixture.entered().await?;
+    let room = fixture.room;
+    let command = serde_json::json!({"type":"set_sit_out","protocolVersion":1,
+        "commandId":uuid::Uuid::from_u128(21).to_string(),"roomId":room.room_id.to_string(),
+        "incarnationId":room.incarnation_id.to_string(),"sitOut":true});
+    fixture
+        .socket
+        .as_mut()
+        .ok_or("socket")?
+        .send(Message::Text(command.to_string().into()))
+        .await?;
+    accepted(fixture.receive().await?, 21, 1);
+    assert!(!fixture.probe.released.load(Ordering::Acquire));
+    fixture.probe.release();
+    accepted(fixture.receive().await?, 20, 2);
+    fixture.command("request_snapshot", 22).await?;
+    let snapshot = match fixture.receive().await? {
+        ServerMessage::RoomSnapshot { snapshot, .. } => snapshot,
+        other => return Err(format!("snapshot: {other:?}").into()),
+    };
+    accepted(fixture.receive().await?, 22, 2);
+    let seat = snapshot.seats.first().ok_or("seat")?;
+    assert_eq!(
+        seat.status,
+        crate::protocol::dto::views::SeatStatus::SittingOut {}
+    );
+    assert_eq!(seat.stack.0.value(), 2400);
+    let inventory = seat.inventory.as_ref().ok_or("custom inventory")?;
+    assert_eq!(
+        inventory
+            .iter()
+            .map(|chip| (chip.denomination.0.value(), u32::from(chip.count)))
+            .collect::<Vec<_>>(),
+        [(1, 0), (3, 800)]
+    );
+    assert_eq!(snapshot.revision.0.value(), 2);
+    assert_eq!(snapshot.recipient.own_cards, []);
+    Ok(())
+}
+
 pub(super) fn accepted(message: ServerMessage, id: u128, expected: u64) {
     assert!(
         matches!(message, ServerMessage::CommandResult { command_id, revision, status: CommandStatus::Accepted {}, .. }
@@ -164,42 +206,5 @@ pub(super) async fn join(fixture: &mut Fixture) -> Result {
         native_turn
     );
     accepted(fixture.receive().await?, 23, 2);
-    Ok(())
-}
-
-pub(super) async fn deferred_close(fixture: &mut Fixture) -> Result {
-    fixture.command("update_settings", 20).await?;
-    fixture.entered().await?;
-    let token = guest(&fixture.auth).await?;
-    fixture
-        .service
-        .join(
-            crate::ws::admission::AdmissionContext {
-                token,
-                address: "127.0.0.2".parse()?,
-            },
-            crate::ws::admission::JoinRoom {
-                target: crate::ws::admission::JoinTarget::Room(fixture.room),
-                password: None,
-                buy_in: None,
-            },
-        )
-        .await?;
-    fixture.command("start", 21).await?;
-    accepted(fixture.receive().await?, 21, 2);
-    fixture.command("close", 22).await?;
-    accepted(fixture.receive().await?, 22, 3);
-    assert!(
-        matches!(fixture.receive().await?, ServerMessage::CommandResult { command_id, revision,
-        status: CommandStatus::Rejected { error: ProtocolError::RoomUnavailable {} }, .. }
-        if *command_id.0.as_uuid() == uuid::Uuid::from_u128(20) && revision.0.value() == 3)
-    );
-    assert!(!fixture.probe.released.load(Ordering::Acquire));
-    fixture.probe.release();
-    fixture.command("request_snapshot", 23).await?;
-    assert!(
-        matches!(fixture.receive().await?, ServerMessage::RoomSnapshot { snapshot, .. } if snapshot.revision.0.value() == 3 && snapshot.turn.is_some())
-    );
-    accepted(fixture.receive().await?, 23, 3);
     Ok(())
 }

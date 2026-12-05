@@ -45,7 +45,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
         let Some(intent) = &self.close_intent else {
             return Ok(false);
         };
-        if self.engine.pending_outcome().is_some()
+        if self.settlement_unresolved()
             || self.turn.is_some()
             || self.engine.current_actor().is_some()
             || !self.between_hands()

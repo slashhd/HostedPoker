@@ -15,7 +15,7 @@ fn malformed_settings_and_passwords_are_rejected() -> Result<(), Box<dyn std::er
         input.seats = seats;
         assert!(RoomSettings::parse(input).is_err());
     }
-    for timer in [0, 14, 16, 61, u32::MAX] {
+    for timer in [0, 601, u32::MAX] {
         let mut input = RoomSettingsInput::defaults("Bad timeout")?;
         input.timer_seconds = timer;
         assert!(RoomSettings::parse(input).is_err());
@@ -43,6 +43,24 @@ fn malformed_settings_and_passwords_are_rejected() -> Result<(), Box<dyn std::er
     }
     for password in ["short".to_owned(), "x".repeat(129), "password\0".to_owned()] {
         assert!(Password::room(&password).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn whole_second_timeouts_preserve_the_configured_duration() -> Result<(), Box<dyn std::error::Error>>
+{
+    assert_eq!(
+        RoomSettings::parse(RoomSettingsInput::defaults("Default timeout")?)?.timer_seconds(),
+        30
+    );
+    for seconds in [1, 14, 15, 16, 30, 45, 60, 61, 600] {
+        let mut input = RoomSettingsInput::defaults("Configured timeout")?;
+        input.timer_seconds = seconds;
+
+        let settings = RoomSettings::parse(input)?;
+
+        assert_eq!(settings.timer_seconds(), seconds);
     }
     Ok(())
 }

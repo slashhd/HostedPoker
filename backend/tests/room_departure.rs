@@ -93,6 +93,7 @@ async fn departure_transfers_authority_and_releases_the_global_fence() -> rooms:
     let mut input = openholdem_backend::ws::settings::RoomSettingsInput::defaults("Departure")?;
     input.visuals = false;
     let request = openholdem_backend::ws::admission::CreateRoom {
+        hidden: false,
         settings: openholdem_backend::ws::settings::RoomSettings::parse(input)?,
         password: None,
     };

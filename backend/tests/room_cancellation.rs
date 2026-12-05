@@ -23,6 +23,7 @@ async fn repeated_cancelled_hash_and_solver_preparation_never_publish_membership
     for _ in 0..5 {
         let requester = fixture.guest().await?;
         let request = CreateRoom {
+            hidden: false,
             settings: RoomSettings::parse(RoomSettingsInput::defaults("Cancelled password")?)?,
             password: Some(Password::room("room password")?),
         };
@@ -53,6 +54,7 @@ async fn repeated_cancelled_hash_and_solver_preparation_never_publish_membership
     let mut operation = Box::pin(fixture.registry.create(
         fixture.context(&account),
         CreateRoom {
+            hidden: false,
             settings: RoomSettings::parse(input)?,
             password: None,
         },

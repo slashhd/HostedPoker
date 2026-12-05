@@ -1,6 +1,7 @@
 use super::{ProtocolError, SeatMetadata, views};
 use crate::engine::{
     cards::Card,
+    chips::Inventory,
     ids::HandId,
     money::ChipAmount,
     nlhe::{
@@ -9,6 +10,7 @@ use crate::engine::{
     },
     types::Street,
 };
+use crate::protocol::dto::{counts::ChipCount, settings::ChipSelection};
 
 pub(super) fn card(card: Card) -> Result<views::VisibleCard, ProtocolError> {
     let rank = match card.rank().value() {
@@ -64,16 +66,22 @@ pub(super) fn phase(
     }
 }
 
+pub(super) fn seat_index(
+    seat: crate::engine::nlhe::seating::SeatIndex,
+) -> Result<crate::protocol::dto::counts::SeatIndex, ProtocolError> {
+    crate::protocol::dto::counts::SeatIndex::try_from(
+        u32::try_from(seat.value()).map_err(|_| ProtocolError::Internal {})?,
+    )
+    .map_err(|_| ProtocolError::Internal {})
+}
+
 pub(super) fn seat(
-    seat: PublicSeat,
+    seat: &PublicSeat,
     facts: &SeatMetadata,
 ) -> Result<views::SeatView, ProtocolError> {
     Ok(views::SeatView {
         player_id: seat.player_id.into(),
-        seat_index: crate::protocol::dto::counts::SeatIndex::try_from(
-            u32::try_from(seat.seat.value()).map_err(|_| ProtocolError::Internal {})?,
-        )
-        .map_err(|_| ProtocolError::Internal {})?,
+        seat_index: seat_index(seat.seat)?,
         display_name: facts.display_name.clone(),
         guest: facts.guest,
         connected: facts.connected,
@@ -87,27 +95,25 @@ pub(super) fn seat(
         stack: seat.stack.into(),
         street_commitment: seat.street_commitment.into(),
         hand_commitment: seat.hand_commitment.into(),
-        inventory: seat
-            .inventory
-            .map(|chips| {
-                chips
-                    .denominations()
-                    .values()
-                    .iter()
-                    .zip(chips.counts())
-                    .map(|(&value, &count)| {
-                        Ok(crate::protocol::dto::settings::ChipSelection {
-                            denomination: ChipAmount::new(value)
-                                .map_err(|_| ProtocolError::Internal {})?
-                                .into(),
-                            count: crate::protocol::dto::counts::ChipCount::try_from(count)
-                                .map_err(|_| ProtocolError::Internal {})?,
-                        })
-                    })
-                    .collect::<Result<_, ProtocolError>>()
-            })
-            .transpose()?,
+        inventory: seat.inventory.as_ref().map(inventory).transpose()?,
     })
+}
+
+pub(super) fn inventory(chips: &Inventory) -> Result<Vec<ChipSelection>, ProtocolError> {
+    chips
+        .denominations()
+        .values()
+        .iter()
+        .zip(chips.counts())
+        .map(|(&value, &count)| {
+            Ok(ChipSelection {
+                denomination: ChipAmount::new(value)
+                    .map_err(|_| ProtocolError::Internal {})?
+                    .into(),
+                count: ChipCount::try_from(count).map_err(|_| ProtocolError::Internal {})?,
+            })
+        })
+        .collect()
 }
 
 pub(super) fn legal_actions(legal: Option<LegalActions>) -> Vec<views::LegalAction> {

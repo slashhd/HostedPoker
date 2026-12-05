@@ -22,6 +22,10 @@ pub struct UserStats {
     pub chips_won: ChipAmount,
     /// Sum of negative per-hand net stack change magnitudes.
     pub chips_lost: ChipAmount,
+    /// Largest positive committed per-hand net stack change, or zero.
+    pub biggest_win: ChipAmount,
+    /// Largest negative committed per-hand net stack change magnitude, or zero.
+    pub biggest_loss: ChipAmount,
 }
 
 #[derive(Debug, Default, sqlx::FromRow)]
@@ -34,13 +38,26 @@ struct StoredStats {
     chips_lost: i64,
 }
 
+#[derive(Debug, sqlx::FromRow)]
+struct HistoricalStats {
+    #[sqlx(flatten)]
+    totals: StoredStats,
+    biggest_win: i64,
+    biggest_loss: i64,
+}
+
 /// Reads registered statistics from the same shared pool used by the writer.
 /// # Errors
 /// Returns database or corrupt aggregate errors; an absent stats row returns `None`.
 pub async fn read(database: &Database, user: UserId) -> Result<Option<UserStats>, WriteError> {
-    let row: Option<StoredStats> = sqlx::query_as("SELECT hands_played, hands_won, showdowns_played, showdowns_won, chips_won, chips_lost FROM user_stats WHERE user_id = ?")
+    let row: Option<HistoricalStats> = sqlx::query_as(
+        "SELECT hands_played, hands_won, showdowns_played, showdowns_won, chips_won, chips_lost,
+            max(coalesce((SELECT max(net_delta) FROM hand_results WHERE user_id = user_stats.user_id), 0), 0) AS biggest_win,
+            -min(coalesce((SELECT min(net_delta) FROM hand_results WHERE user_id = user_stats.user_id), 0), 0) AS biggest_loss
+         FROM user_stats WHERE user_id = ?")
         .bind(user.to_string()).fetch_optional(database.pool()).await?;
-    row.map(|row| {
+    row.map(|history| {
+        let row = history.totals;
         Ok(UserStats {
             hands_played: Counter::new(
                 u64::try_from(row.hands_played).map_err(|_| WriteError::CorruptRecord)?,
@@ -59,6 +76,12 @@ pub async fn read(database: &Database, user: UserId) -> Result<Option<UserStats>
             )?,
             chips_lost: ChipAmount::new(
                 u64::try_from(row.chips_lost).map_err(|_| WriteError::CorruptRecord)?,
+            )?,
+            biggest_win: ChipAmount::new(
+                u64::try_from(history.biggest_win).map_err(|_| WriteError::CorruptRecord)?,
+            )?,
+            biggest_loss: ChipAmount::new(
+                u64::try_from(history.biggest_loss).map_err(|_| WriteError::CorruptRecord)?,
             )?,
         })
     })

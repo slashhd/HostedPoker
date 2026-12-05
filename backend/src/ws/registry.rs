@@ -52,6 +52,15 @@ pub struct RoomRegistry {
 }
 
 impl RoomRegistry {
+    pub(super) fn wire_member(
+        &self,
+        session: &SessionLease,
+        identity: RoomIdentity,
+    ) -> Result<super::ingress::MemberIngress, crate::protocol::errors::ProtocolError> {
+        super::ingress::MemberIngress::new(self.member(session, identity)?)
+            .map_err(|error| super::codec::actor_error(&error))
+    }
+
     pub(super) fn member(
         &self,
         session: &SessionLease,
@@ -120,7 +129,15 @@ impl RoomRegistry {
             .map_err(|_| AdmissionError::Limited)?;
         let session = self.auth.authenticate(context.token.clone()).await?;
         let room = self.resolve(&request.target)?;
-        if let Some(stored) = &room.password {
+        let by_code = matches!(request.target, JoinTarget::Code(_));
+        let password = {
+            let owner = room.owner.lock().map_err(|_| AdmissionError::Unavailable)?;
+            if owner.access.hidden && !by_code {
+                return Err(AdmissionError::Room);
+            }
+            owner.access.password.clone()
+        };
+        if let Some(stored) = &password {
             let attempt = self
                 .state
                 .lock()
@@ -155,6 +172,7 @@ impl RoomRegistry {
                 session: session.clone(),
                 lease: seat_lease,
                 amount: request.buy_in,
+                access: super::access::AdmissionAccess { by_code, password },
                 reply,
             })
             .await?;

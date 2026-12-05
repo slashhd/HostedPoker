@@ -77,17 +77,19 @@ async fn migrations_and_durable_pragmas_are_idempotent() -> TestResult {
         1
     );
     assert_eq!(
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM _sqlx_migrations WHERE success = 1")
-            .fetch_one(reopened.pool())
-            .await?,
-        1
+        sqlx::query_scalar::<_, i64>(
+            "SELECT version FROM _sqlx_migrations WHERE success = 1 ORDER BY version"
+        )
+        .fetch_all(reopened.pool())
+        .await?,
+        [1, 2]
     );
     let linked: String = sqlx::query_scalar("SELECT sqlite_version()")
         .fetch_one(reopened.pool())
         .await?;
     validate_sqlite_version(&linked)?;
     println!(
-        "linked SQLite {linked}; 4 connections: WAL/FULL/FK/5000ms; one persistent database; migration applied once"
+        "linked SQLite {linked}; 4 connections: WAL/FULL/FK/5000ms; one persistent database; each migration applied once"
     );
     reopened.pool().close().await;
     Ok(())

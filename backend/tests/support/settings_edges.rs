@@ -205,6 +205,7 @@ async fn expired_session_rejects_prepared_candidate_without_changing_publication
         .create(
             fixture.context(&token),
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(RoomSettingsInput::defaults("Old")?)?,
                 password: None,
             },

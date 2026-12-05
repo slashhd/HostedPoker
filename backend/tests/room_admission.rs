@@ -46,7 +46,7 @@ async fn public_and_password_code_admission_assigns_exact_stacks() -> TestResult
         .seat()?
         .inventory
         .ok_or(AdmissionError::Room)?;
-    assert_eq!(inventory.counts(), [20, 11, 1, 4, 3]);
+    assert_eq!(inventory.counts(), [20, 11, 1, 4, 3, 0]);
     let rejoin = fixture
         .registry
         .join(
@@ -69,6 +69,7 @@ async fn public_and_password_code_admission_assigns_exact_stacks() -> TestResult
         .create(
             fixture.context(&creator),
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(input)?,
                 password: Some(Password::room("room password")?),
             },

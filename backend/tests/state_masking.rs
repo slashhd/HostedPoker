@@ -1,5 +1,7 @@
 //! Recursive recipient entitlements through the real engine and version-one DTOs.
 
+#[path = "state_masking/blinds.rs"]
+mod blinds;
 #[path = "state_masking/edges.rs"]
 mod edges;
 #[path = "state_masking/support.rs"]
@@ -75,7 +77,7 @@ fn opponents_folded_cards_deck_and_errors_never_leak() -> TestResult {
     let before = snapshot(&table, principal(1))?;
 
     let rejected = table
-        .apply_action(principal(1), ActionRequest::new(Action::AllIn))
+        .apply_action(principal(0), ActionRequest::new(Action::AllIn))
         .err()
         .ok_or("wrong turn accepted")?;
     let message = ServerMessage::Error {

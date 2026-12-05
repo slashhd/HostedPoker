@@ -3,10 +3,13 @@
 use super::{ChangeTable, ChipError, CirculatingCap, Denominations};
 use crate::engine::money::ChipAmount;
 
+#[path = "transfer.rs"]
+mod transfer;
+
 /// An incremental debit, optionally paid with ascending denomination counts.
 #[derive(Debug, Clone, Copy)]
 pub enum Payment<'a> {
-    /// Let the bank normalize the remaining value.
+    /// Spend owned chips, with change from the bank only when needed.
     Automatic(ChipAmount),
     /// Remove these owned chips and return exact overpayment change.
     Manual {
@@ -75,61 +78,48 @@ impl Inventory {
     /// # Errors
     /// Rejects mismatched solvers, unavailable selections, insufficient value or cap violations.
     pub fn pay(&self, payment: Payment<'_>, solver: &ChangeTable) -> Result<Self, ChipError> {
-        if solver.denominations() != &self.denominations {
-            return Err(ChipError::SolverMismatch);
+        self.transfer(payment, solver)
+            .map(|(remaining, _)| remaining)
+    }
+
+    /// An empty bag with this inventory's denomination profile and cap.
+    #[must_use]
+    pub fn empty(&self) -> Self {
+        Self {
+            denominations: self.denominations.clone(),
+            counts: vec![0; self.counts.len()],
+            value: ChipAmount::ZERO,
+            cap: self.cap,
         }
-        match payment {
-            Payment::Automatic(debit) => {
-                let remaining = self
-                    .value
-                    .checked_sub(debit)
-                    .map_err(|_| ChipError::InsufficientValue)?;
-                Self::new(&self.denominations, &solver.counts(remaining)?, self.cap)
-            }
-            Payment::Manual { debit, counts } => {
-                if counts.len() != self.counts.len()
-                    || counts
-                        .iter()
-                        .zip(&self.counts)
-                        .any(|(selected, owned)| selected > owned)
-                {
-                    return Err(ChipError::Selection);
-                }
-                let selected = Self::new(&self.denominations, counts, self.cap)?;
-                let refund = selected
-                    .value
-                    .checked_sub(debit)
-                    .map_err(|_| ChipError::InsufficientValue)?;
-                let change = solver.counts(refund)?;
-                let remaining: Result<Vec<_>, _> = self
-                    .counts
-                    .iter()
-                    .zip(counts)
-                    .zip(change)
-                    .map(|((&owned, &selected), returned)| {
-                        owned
-                            .checked_sub(selected)
-                            .and_then(|count| count.checked_add(returned))
-                            .ok_or(ChipError::CountOverflow)
-                    })
-                    .collect();
-                Self::new(&self.denominations, &remaining?, self.cap)
-            }
+    }
+
+    /// Combines actual chip counts without changing denominations or making change.
+    /// # Errors
+    /// Rejects different profiles or caps, count overflow, and excessive total value.
+    pub fn merge(&self, other: &Self) -> Result<Self, ChipError> {
+        if self.denominations != other.denominations || self.cap != other.cap {
+            return Err(ChipError::InventoryMismatch);
         }
+        self.add_chips(self.counts.clone(), other.counts.clone())
+    }
+
+    /// Checks new counts using this inventory's denomination profile and cap.
+    pub(crate) fn with_counts(&self, counts: &[u32]) -> Result<Self, ChipError> {
+        Self::new(&self.denominations, counts, self.cap)
     }
 
     /// Exchanges denominations at equal value without conserving bank counts.
     /// # Errors
     /// Rejects malformed counts, overflow, or any change in total value.
     pub fn exchange(&self, counts: &[u32]) -> Result<Self, ChipError> {
-        let exchanged = Self::new(&self.denominations, counts, self.cap)?;
+        let exchanged = self.with_counts(counts)?;
         if exchanged.value != self.value {
             return Err(ChipError::Template);
         }
         Ok(exchanged)
     }
 
-    /// Credits a numeric refund or award and normalizes the resulting stack.
+    /// Adds the chips for this refund or award to the existing stack.
     /// # Errors
     /// Rejects overflow, cap violations or a mismatched solver.
     pub fn credit(&self, amount: ChipAmount, solver: &ChangeTable) -> Result<Self, ChipError> {
@@ -138,7 +128,15 @@ impl Inventory {
         }
         let value = self.value.checked_add(amount)?;
         self.cap.check(value)?;
-        Self::new(&self.denominations, &solver.counts(value)?, self.cap)
+        solver.cap().check(value)?;
+        self.add_chips(self.counts.clone(), solver.counts(amount)?)
+    }
+
+    fn add_chips(&self, mut counts: Vec<u32>, added: Vec<u32>) -> Result<Self, ChipError> {
+        for (owned, added) in counts.iter_mut().zip(added) {
+            *owned = owned.checked_add(added).ok_or(ChipError::CountOverflow)?;
+        }
+        Self::new(&self.denominations, &counts, self.cap)
     }
 }
 

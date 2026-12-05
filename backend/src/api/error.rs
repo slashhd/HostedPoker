@@ -82,9 +82,13 @@ impl From<crate::ws::runtime::RuntimeError> for ApiError {
             RuntimeError::Full => {
                 Self(StatusCode::TOO_MANY_REQUESTS, ProtocolError::RateLimited {})
             }
-            RuntimeError::Actor(_) | RuntimeError::Task(_) | RuntimeError::Stopped => {
-                Self::internal()
-            }
+            RuntimeError::Actor(_)
+            | RuntimeError::Task(_)
+            | RuntimeError::Stopped
+            | RuntimeError::Unresolved(_)
+            | RuntimeError::UnresolvedUnfrozen { .. }
+            | RuntimeError::UnresolvedPlanning { .. }
+            | RuntimeError::DrainTimeout => Self::internal(),
         }
     }
 }

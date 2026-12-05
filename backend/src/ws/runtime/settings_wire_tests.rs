@@ -31,80 +31,113 @@ pub(super) enum Case {
 
 static CUSTOM: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+#[path = "membership_retirement_tests.rs"]
+mod membership_retirement_tests;
+
+#[derive(Clone, Copy)]
+enum Scenario {
+    Existing(Case),
+    SitOut,
+}
+
 pub(super) async fn exercise(case: Case) -> Result {
+    exercise_scenario(Scenario::Existing(case)).await
+}
+
+const fn preparation(scenario: Scenario) -> (Stage, Fault) {
+    let stage = match scenario {
+        Scenario::SitOut => Stage::Solver,
+        Scenario::Existing(case) => match case {
+            Case::Queued => Stage::Queued,
+            Case::BeforeGate | Case::ShutdownBeforeGate | Case::Capacity => Stage::BeforeGate,
+            Case::AfterSend | Case::ShutdownAfterSend => Stage::AfterSend,
+            Case::CloseRebind
+            | Case::BusyReads
+            | Case::Join
+            | Case::Disconnect
+            | Case::Drop
+            | Case::Shutdown
+            | Case::StartFault
+            | Case::PrepareFault
+            | Case::Panic
+            | Case::SenderLoss
+            | Case::Revoke
+            | Case::GlobalBudget
+            | Case::DeferredClose
+            | Case::SeparateRequester => Stage::Solver,
+        },
+    };
+    let fault = match scenario {
+        Scenario::SitOut => Fault::None,
+        Scenario::Existing(case) => match case {
+            Case::StartFault => Fault::Start,
+            Case::PrepareFault => Fault::Failure,
+            Case::Panic => Fault::Panic,
+            Case::SenderLoss => Fault::SenderLoss,
+            Case::CloseRebind
+            | Case::BusyReads
+            | Case::Join
+            | Case::Disconnect
+            | Case::Drop
+            | Case::Shutdown
+            | Case::BeforeGate
+            | Case::AfterSend
+            | Case::Revoke
+            | Case::GlobalBudget
+            | Case::DeferredClose
+            | Case::Capacity
+            | Case::ShutdownBeforeGate
+            | Case::ShutdownAfterSend
+            | Case::Queued
+            | Case::SeparateRequester => Fault::None,
+        },
+    };
+    (stage, fault)
+}
+
+async fn exercise_scenario(scenario: Scenario) -> Result {
     let _custom = CUSTOM.lock().await;
-    let stage = match case {
-        Case::Queued => Stage::Queued,
-        Case::BeforeGate | Case::ShutdownBeforeGate | Case::Capacity => Stage::BeforeGate,
-        Case::AfterSend | Case::ShutdownAfterSend => Stage::AfterSend,
-        Case::CloseRebind
-        | Case::BusyReads
-        | Case::Join
-        | Case::Disconnect
-        | Case::Drop
-        | Case::Shutdown
-        | Case::StartFault
-        | Case::PrepareFault
-        | Case::Panic
-        | Case::SenderLoss
-        | Case::Revoke
-        | Case::GlobalBudget
-        | Case::DeferredClose
-        | Case::SeparateRequester => Stage::Solver,
-    };
-    let fault = match case {
-        Case::StartFault => Fault::Start,
-        Case::PrepareFault => Fault::Failure,
-        Case::Panic => Fault::Panic,
-        Case::SenderLoss => Fault::SenderLoss,
-        Case::CloseRebind
-        | Case::BusyReads
-        | Case::Join
-        | Case::Disconnect
-        | Case::Drop
-        | Case::Shutdown
-        | Case::BeforeGate
-        | Case::AfterSend
-        | Case::Revoke
-        | Case::GlobalBudget
-        | Case::DeferredClose
-        | Case::Capacity
-        | Case::ShutdownBeforeGate
-        | Case::ShutdownAfterSend
-        | Case::Queued
-        | Case::SeparateRequester => Fault::None,
-    };
+    let (stage, fault) = preparation(scenario);
     let probe = Probe::new(stage, fault);
     let mut fixture = Fixture::new(probe).await?;
     let result = tokio::time::timeout(
         BOUND * 4,
         AssertUnwindSafe(async {
-            match case {
-                Case::SeparateRequester => {
-                    super::settings_wire_lifetime::separate_requester(&mut fixture).await
-                }
-                Case::Queued => super::settings_jobs_tests::queued(&mut fixture).await,
-                Case::Capacity => super::settings_jobs_tests::capacity(&fixture).await,
-                Case::Revoke => super::settings_wire_lifetime::revoked(&mut fixture).await,
-                Case::GlobalBudget => super::settings_jobs_tests::global_budget(&mut fixture).await,
-                Case::DeferredClose => {
-                    super::settings_wire_races::deferred_close(&mut fixture).await
-                }
-                Case::CloseRebind => super::settings_wire_races::close_rebind(&mut fixture).await,
-                Case::BusyReads => super::settings_wire_races::busy_reads(&mut fixture).await,
-                Case::Join => super::settings_wire_races::join(&mut fixture).await,
-                Case::Disconnect => super::settings_wire_lifetime::disconnect(&mut fixture).await,
-                Case::Drop
-                | Case::Shutdown
-                | Case::BeforeGate
-                | Case::AfterSend
-                | Case::ShutdownBeforeGate
-                | Case::ShutdownAfterSend => {
-                    super::settings_jobs_tests::stop(&mut fixture, case).await
-                }
-                Case::StartFault | Case::PrepareFault | Case::Panic | Case::SenderLoss => {
-                    super::settings_wire_lifetime::fault(&mut fixture, case).await
-                }
+            match scenario {
+                Scenario::SitOut => super::settings_wire_races::sit_out(&mut fixture).await,
+                Scenario::Existing(case) => match case {
+                    Case::SeparateRequester => {
+                        super::settings_wire_lifetime::separate_requester(&mut fixture).await
+                    }
+                    Case::Queued => super::settings_jobs_tests::queued(&mut fixture).await,
+                    Case::Capacity => super::settings_jobs_tests::capacity(&fixture).await,
+                    Case::Revoke => super::settings_wire_lifetime::revoked(&mut fixture).await,
+                    Case::GlobalBudget => {
+                        super::settings_jobs_tests::global_budget(&mut fixture).await
+                    }
+                    Case::DeferredClose => {
+                        super::settings_deferred_close_race::deferred_close(&mut fixture).await
+                    }
+                    Case::CloseRebind => {
+                        super::settings_wire_races::close_rebind(&mut fixture).await
+                    }
+                    Case::BusyReads => super::settings_wire_races::busy_reads(&mut fixture).await,
+                    Case::Join => super::settings_wire_races::join(&mut fixture).await,
+                    Case::Disconnect => {
+                        super::settings_wire_lifetime::disconnect(&mut fixture).await
+                    }
+                    Case::Drop
+                    | Case::Shutdown
+                    | Case::BeforeGate
+                    | Case::AfterSend
+                    | Case::ShutdownBeforeGate
+                    | Case::ShutdownAfterSend => {
+                        super::settings_jobs_tests::stop(&mut fixture, case).await
+                    }
+                    Case::StartFault | Case::PrepareFault | Case::Panic | Case::SenderLoss => {
+                        super::settings_wire_lifetime::fault(&mut fixture, case).await
+                    }
+                },
             }
         })
         .catch_unwind(),
@@ -130,6 +163,11 @@ pub(super) async fn exercise(case: Case) -> Result {
             Err(error.into())
         }
     }
+}
+
+#[tokio::test]
+async fn sit_out_overtakes_held_custom_preparation_and_survives_final_swap() -> Result {
+    exercise_scenario(Scenario::SitOut).await
 }
 
 #[tokio::test]

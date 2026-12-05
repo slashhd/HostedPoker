@@ -1,7 +1,14 @@
-//! Foundation executable; service startup is implemented in later tasks.
+//! Loopback-only application launcher.
 
-use openholdem_backend::config::{Configuration, ConfigurationError};
+mod app;
 
-fn main() -> Result<(), ConfigurationError> {
-    Configuration::default().validate()
+#[tokio::main]
+async fn main() -> std::process::ExitCode {
+    match app::run().await {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("OpenHoldem startup or shutdown failed: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
 }

@@ -5,13 +5,13 @@ use crate::engine::{
     ids::PlayerId,
     money::ChipAmount,
     nlhe::{
-        seating::SeatIndex,
+        seating::{Positions, SeatIndex},
         state::{HandPlayer, HandState},
     },
     types::PlayerStatus,
 };
 
-/// Betting terminal, ready for the settlement task, not a committed result.
+/// The end of betting, when the engine can begin settlement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BettingEnd {
     /// At least two non-folded players and all five community cards.
@@ -39,7 +39,12 @@ pub struct BettingRound {
 }
 
 impl BettingRound {
-    pub(in crate::engine::nlhe) const fn new(big_blind: ChipAmount, after: SeatIndex) -> Self {
+    pub(in crate::engine::nlhe) const fn new(big_blind: ChipAmount, positions: Positions) -> Self {
+        let after = if positions.button().value() == positions.small_blind().value() {
+            positions.big_blind()
+        } else {
+            positions.button()
+        };
         Self {
             wager: big_blind,
             full_increment: big_blind,
@@ -79,18 +84,35 @@ impl BettingRound {
         }
     }
 
-    fn next_actor(&self, players: &[HandPlayer], after: SeatIndex) -> Option<SeatIndex> {
+    fn required_actors<'a>(
+        &self,
+        players: &'a [HandPlayer],
+    ) -> impl Iterator<Item = SeatIndex> + 'a {
         let contested = players.iter().filter(|player| player.can_act()).count() >= 2;
         let target = self.call_target(players);
         players
             .iter()
-            .filter(|player| {
+            .filter(move |player| {
                 player.can_act()
                     && (player.street_committed < target
                         || (contested && player.last_acted_wager.is_none()))
             })
             .map(|player| player.seat)
+    }
+
+    fn next_actor(&self, players: &[HandPlayer], after: SeatIndex) -> Option<SeatIndex> {
+        self.required_actors(players)
             .min_by_key(|seat| (*seat <= after, *seat))
+    }
+
+    pub(super) fn preserves_opportunity(&self, players: &[HandPlayer]) -> bool {
+        match self.phase {
+            BettingPhase::Acting(current) => {
+                players.iter().filter(|player| player.is_live()).count() >= 2
+                    && self.required_actors(players).any(|seat| seat == current)
+            }
+            BettingPhase::Complete(_) => false,
+        }
     }
 }
 
@@ -128,8 +150,10 @@ pub(in crate::engine::nlhe) fn progress(
         round.phase = if active_count < 2 || !advanced {
             BettingPhase::Complete(BettingEnd::Showdown)
         } else {
+            let first = hand.positions.postflop_first();
             let next = round
-                .next_actor(&players, hand.positions.button())
+                .required_actors(&players)
+                .min_by_key(|seat| (*seat < first, *seat))
                 .ok_or(BettingError::UnknownPlayer)?;
             BettingPhase::Acting(next)
         };

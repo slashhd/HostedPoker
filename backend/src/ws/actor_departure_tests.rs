@@ -4,7 +4,7 @@ use crate::{
     engine::{money::Revision, traits::GameEngine},
     ws::{
         PreparedSettings, RoomHandle,
-        commands::{ActorError, Message},
+        commands::{ActorError, DepartureRequest, Message},
         delivery::Delivery,
         ownership::{AdmissionRequest, OwnerState},
         settings::{RoomSettings, RoomSettingsInput},
@@ -40,6 +40,7 @@ pub(super) async fn admission(
         .await?;
     let (reply, _) = oneshot::channel();
     Ok(AdmissionRequest {
+        access: crate::ws::access::AdmissionAccess::default(),
         session,
         lease,
         amount: None,
@@ -124,7 +125,11 @@ async fn admission_counter_advances_only_on_new_success_and_preserves_settings_r
     let successor = request.session.principal().player_id();
     drop((request, failed));
     let (reply, receiver) = oneshot::channel();
-    fixture.actor.dispatch(Message::Depart { session, reply })?;
+    fixture.actor.dispatch(Message::Depart(DepartureRequest {
+        session,
+        seal: None,
+        reply,
+    }))?;
     assert_eq!(receiver.await??.admin, successor);
     assert_eq!(fixture.actor.next_presence_order, 10);
     assert!(
@@ -148,10 +153,11 @@ async fn revision_overflow_stops_departure_without_engine_release_or_accepted_re
     let player = fixture.member.session.principal().player_id();
     let (reply, receiver) = oneshot::channel();
 
-    let result = fixture.actor.dispatch(Message::Depart {
+    let result = fixture.actor.dispatch(Message::Depart(DepartureRequest {
         session: fixture.member.session.clone(),
+        seal: None,
         reply,
-    });
+    }));
 
     assert!(matches!(result, Err(ActorError::Invariant)));
     assert!(receiver.await.is_err());

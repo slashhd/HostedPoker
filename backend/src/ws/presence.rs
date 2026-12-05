@@ -12,7 +12,7 @@ impl<Engine: RoomGame> RoomActor<Engine> {
     pub(super) fn successor(&self, departing: PlayerId) -> Option<PlayerId> {
         self.members
             .iter()
-            .filter(|(player, _)| **player != departing)
+            .filter(|(player, member)| **player != departing && member.active)
             .min_by_key(|(player, member)| {
                 (
                     !self.connected(**player),

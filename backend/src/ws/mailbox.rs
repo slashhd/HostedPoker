@@ -3,7 +3,7 @@
 use super::{
     RoomHandle,
     admission::AdmissionError,
-    commands::{ActionContext, ActorError, Message, Snapshot},
+    commands::{ActionContext, ActorError, DepartureRequest, Message, Snapshot},
     game::RoomGame,
     ownership::{AdmissionPort, AdmissionRequest},
 };
@@ -59,9 +59,12 @@ impl<Engine: RoomGame> ActorHandle<Engine> {
     ) -> Result<super::commands::DepartureReceipt, ActorError> {
         self.check_room(member)?;
         let (reply, receiver) = oneshot::channel();
-        self.send(Message::Depart {
-            session: member.session.clone(),
-            reply,
+        super::ingress::MemberIngress::new(member.clone())?.seal(|seal| {
+            self.send(Message::Depart(DepartureRequest {
+                session: member.session.clone(),
+                seal: Some(seal),
+                reply,
+            }))
         })?;
         receiver.await.map_err(|_| ActorError::Closed)?
     }

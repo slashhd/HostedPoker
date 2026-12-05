@@ -84,6 +84,7 @@ async fn rebind_before_first_pop(registry: &RoomRegistry, context: AdmissionCont
                 address,
             },
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(RoomSettingsInput::defaults("Old binding")?)?,
                 password: None,
             },
@@ -124,6 +125,7 @@ async fn rebind_before_first_pop(registry: &RoomRegistry, context: AdmissionCont
         .create(
             AdmissionContext { token, address },
             CreateRoom {
+                hidden: false,
                 settings: RoomSettings::parse(RoomSettingsInput::defaults("New binding")?)?,
                 password: None,
             },

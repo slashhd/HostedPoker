@@ -1,4 +1,4 @@
-//! Executable configuration foundation smoke tests.
+//! Smoke tests for the server's listen address configuration.
 
 use std::net::{Ipv4Addr, SocketAddr};
 

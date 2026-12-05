@@ -12,10 +12,10 @@ macro_rules! wire_struct {
 }
 
 macro_rules! wire_enum {
-    ($name:ident, $doc:literal, { $($variant:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)? }) => {
-        wire_enum!($name, $doc, "snake_case", { $($variant { $($field: $ty,)* },)* });
+    ($name:ident, $doc:literal, { $($variant:ident { $($(#[$meta:meta])* $field:ident: $ty:ty),* $(,)? }),* $(,)? }) => {
+        wire_enum!($name, $doc, "snake_case", { $($variant { $($(#[$meta])* $field: $ty,)* },)* });
     };
-    ($name:ident, $doc:literal, $rename:literal, { $($variant:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)? }) => {
+    ($name:ident, $doc:literal, $rename:literal, { $($variant:ident { $($(#[$meta:meta])* $field:ident: $ty:ty),* $(,)? }),* $(,)? }) => {
         #[doc = $doc]
         #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema, ts_rs::TS)]
         #[serde(tag = "type", rename_all = $rename, rename_all_fields = "camelCase", deny_unknown_fields)]
@@ -23,6 +23,7 @@ macro_rules! wire_enum {
             $(#[doc = concat!("Wire variant `", stringify!($variant), "`.")]
               $variant { $(#[doc = concat!("Wire field `", stringify!($field), "`.")]
                   #[serde(deserialize_with = "crate::protocol::shape::required")]
+                  $(#[$meta])*
                   $field: $ty,)* },)*
         }
     };

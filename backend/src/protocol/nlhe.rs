@@ -10,8 +10,13 @@ use super::{
 };
 use crate::engine::{
     ids::PlayerId,
-    nlhe::{betting::BettingError, view::PlayerView},
+    nlhe::{
+        betting::BettingError,
+        evaluator::{Category, evaluate_seven},
+        view::PlayerView,
+    },
 };
+use views::HandCategory as Wire;
 
 /// Actor-owned public identity metadata, not inferred from engine account mappings.
 #[derive(Debug, Clone)]
@@ -34,12 +39,16 @@ pub struct SeatMetadata {
 pub struct ProjectedView {
     /// Current dealt hand, not the last completed hand.
     pub hand_id: Option<scalars::HandId>,
+    /// Public blind roles frozen for the current dealt hand.
+    pub blinds: Option<views::BlindSeats>,
     /// Public seats, with independently supplied identity metadata.
     pub seats: Vec<views::SeatView>,
     /// Already dealt community faces.
     pub board: Vec<views::VisibleCard>,
     /// Contribution pots, never prepared award shares.
     pub pots: Vec<views::PotView>,
+    /// Physical chips held for this hand, including any unmatched contribution.
+    pub pot_inventory: Option<Vec<super::dto::settings::ChipSelection>>,
     /// Engine progression before any actor-owned pause/failure overlay.
     pub phase: views::Phase,
     /// Acting principal; the actor supplies the actual turn ID and deadline.
@@ -62,11 +71,21 @@ pub fn encode_view(
     metadata: &[SeatMetadata],
 ) -> Result<ProjectedView, ProtocolError> {
     let (phase, settlement) = values::phase(view.phase, view.hand_id);
+    let board = view.board;
     Ok(ProjectedView {
         hand_id: view.hand_id.map(Into::into),
+        blinds: view
+            .blinds
+            .map(|blinds| {
+                Ok::<_, ProtocolError>(views::BlindSeats {
+                    small: values::seat_index(blinds.small)?,
+                    big: values::seat_index(blinds.big)?,
+                })
+            })
+            .transpose()?,
         seats: view
             .seats
-            .into_iter()
+            .iter()
             .map(|seat| {
                 let facts = metadata
                     .iter()
@@ -75,9 +94,9 @@ pub fn encode_view(
                 values::seat(seat, facts)
             })
             .collect::<Result<_, _>>()?,
-        board: view
-            .board
-            .into_iter()
+        board: board
+            .iter()
+            .copied()
             .map(values::card)
             .collect::<Result<_, _>>()?,
         pots: view
@@ -88,6 +107,11 @@ pub fn encode_view(
                 eligible_player_ids: pot.eligible().iter().copied().map(Into::into).collect(),
             })
             .collect(),
+        pot_inventory: view
+            .pot_inventory
+            .as_ref()
+            .map(values::inventory)
+            .transpose()?,
         phase,
         actor: view.actor.map(Into::into),
         recipient: views::RecipientView {
@@ -103,8 +127,34 @@ pub fn encode_view(
             .showdown_reveals
             .into_iter()
             .map(|reveal| {
+                let [flop_first, flop_second, flop_third, turn, river] = board.as_slice() else {
+                    return Err(ProtocolError::Internal {});
+                };
+                let [first, second] = reveal.cards;
+                let rank = evaluate_seven(&[
+                    *flop_first,
+                    *flop_second,
+                    *flop_third,
+                    *turn,
+                    *river,
+                    first,
+                    second,
+                ])
+                .map_err(|_| ProtocolError::Internal {})?;
+                let category = match rank.category() {
+                    Category::HighCard => Wire::HighCard {},
+                    Category::Pair => Wire::Pair {},
+                    Category::TwoPair => Wire::TwoPair {},
+                    Category::ThreeOfAKind => Wire::ThreeOfAKind {},
+                    Category::Straight => Wire::Straight {},
+                    Category::Flush => Wire::Flush {},
+                    Category::FullHouse => Wire::FullHouse {},
+                    Category::FourOfAKind => Wire::FourOfAKind {},
+                    Category::StraightFlush => Wire::StraightFlush {},
+                };
                 Ok(views::ShowdownReveal {
                     player_id: reveal.player_id.into(),
+                    category,
                     cards: reveal
                         .cards
                         .into_iter()
