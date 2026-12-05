@@ -1,4 +1,8 @@
-# Custom Solver Ownership
+# Custom chip solver ownership
+
+Custom chip denominations use a bounded change table to find exact payments
+and refunds. The service builds these tables off the async runtime and shares
+them with room actors through leases.
 
 `ChangeTable` is immutable and deliberately does not implement `Clone`. Trusted
 standalone mathematical callers can still construct a table directly. The
@@ -32,29 +36,20 @@ worker permit inside the queued/running blocking job. Build failures release
 residency; an unreceived lease result drops normally, leaving only bounded cache
 ownership.
 
-## Live Factory Handoff (Task19b)
+## Room lifecycle
 
-Prepare the optional custom lease before entering `RoomActor::attach` or any
-registry/actor lock, then move it into the factory closure:
+`RoomRegistry::create_prepared` prepares the optional lease before publishing
+the room. `RoomService::create` moves the lease into the `RoomActor::attach`
+factory, where `NlheGame::new` takes ownership. See [room creation](../../ws/creation.rs)
+and [runtime composition](../../ws/runtime.rs).
 
-```rust,ignore
-let lease = match custom_denominations {
-    Some(values) => Some(prepare_custom_solver(values).await?),
-    None => None,
-};
-RoomActor::attach(owner, move |settings, grants| {
-    NlheGame::new(settings, grants, lease)
-}, clock)?;
-```
+`NlheGame::new` accepts one matching custom lease at the global cap, including
+for custom rooms with chip visuals disabled. Automatic rooms pass `None` and
+build their own greedy change tables. Keep custom leases with the actor so that
+closing a room releases its lease. Failed construction and cancelled creation
+also release the candidate lease.
 
-`NlheGame::new` accepts exactly one matching custom lease at the global cap,
-including numeric custom rooms, or `None` for automatic rooms. Automatic tables
-remain cheap independently owned greedy tables. Do not pin a custom lease on
-`Admission`, immutable registry room data, or another owner that survives actor
-closure. Failed construction/cancellation must drop the candidate. Existing
-registry warming remains borrowing-only and does not supply actor ownership;
-Task19b must wire the new preparation into its live factory/publication path.
-
-The custom actor test uses the real room actor and a trusted fixture receipt.
-That proves synchronous payment/settlement ownership, not real database durable
-settlement gate22.
+The [custom solver actor test](../../../tests/custom_solver_actor.rs) uses a real
+room actor and a fixture receipt to check synchronous payment and settlement.
+The [durable runtime tests](../../../tests/durable_runtime.rs) cover SQLite
+settlement and shutdown.

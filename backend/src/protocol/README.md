@@ -1,20 +1,25 @@
-# Version-One Transport Contract
+# Version 1 transport contract
 
-Regenerate from the repository root:
+## Generate and verify the protocol
 
-```text
+The [generated TypeScript types, JSON schemas, and fixtures](../../../frontend/src/types/generated/)
+are derived from the Rust wire types. After changing a wire type, run these
+commands from the repository root and include the generated files in the same change.
+
+```sh
 cargo run --locked --manifest-path backend/Cargo.toml --example export_protocol
 cargo test --locked --manifest-path backend/Cargo.toml --test protocol_contract
 npm --prefix frontend run typecheck
 npm --prefix frontend run test
 ```
 
-`dto`, `events` and `errors` are explicit transport types. The generator walks
-only these types, not authoritative engine state. Schemars 1.2.1 produces JSON
-Schema Draft 7; ts-rs 12.0.1 produces branded, deeply readonly TypeScript types.
-Sorted declarations and fixed fixtures make output deterministic. Generated
-files use LF even on Windows; the generated-folder Biome configuration disables
-only reformatting, not linting or TypeScript checking. Do not hand-edit artifacts.
+`dto`, `events`, and `errors` define the wire types. Schemars produces JSON
+Schema Draft 7. The TypeScript generator uses ts-rs to produce branded, deeply
+readonly types. Sorted declarations and fixed fixtures make output
+deterministic. Generated files use LF even on Windows. The generated-folder
+Biome configuration disables reformatting and keeps linting enabled.
+
+## Message format
 
 Every message has `protocolVersion: 1` and a `type` discriminator. Both Rust
 request parsers and the frontend validators report `PROTOCOL_MISMATCH` for an
@@ -30,11 +35,13 @@ per-hand net results, counters and revisions are canonical decimal strings with
 checked domain limits. Counts are bounded u32 JSON numbers. Frontend consumers
 may convert validated exact strings with `BigInt`, never `Number`.
 
-Use `frontend/src/types/protocol.ts` to parse decoded JSON of type `unknown` into
-generated types. Ajv 8.20.0 validates without coercion, default insertion or field
-removal. Invalid payloads are not echoed in validation errors. Endpoint routing,
-authorization, password policy, room cross-field validation and message-size
-limits belong to their respective service/transport boundaries, not this DTO layer.
+Use [the frontend protocol parsers](../../../frontend/src/types/protocol.ts) to
+parse decoded JSON of type `unknown` into generated types. Ajv validates without
+coercion, default insertion or field removal. Invalid payloads are not echoed
+in validation errors. The service and transport layers handle endpoint routing,
+authorization, password policy, room cross-field validation, and size limits.
+
+## Room snapshots
 
 `RoomAdapter<E>` must receive `Engine::View` only after recipient projection.
 There is no engine-state serializer or blanket conversion to `RoomSnapshot`.
@@ -43,6 +50,8 @@ view and approved showdown reveals. Actual reveal timing and durable settlement
 publication remain engine/actor responsibilities. `room_updated.changeKind`
 distinguishes ordinary coalescible `state_changed` from critical FIFO
 `hand_completed` and `hand_started` events.
+
+## Lobby message format
 
 WebSocket `lobby_snapshot` and `lobby_updated` carry `part`, not a whole
 `snapshot`. Each part has the same canonical `revision`, zero-based `partIndex`,
@@ -67,12 +76,14 @@ Inputs are cloned on admission and returned snapshots are detached copies, so
 consumer mutation cannot rewrite the retained publication or duplicate evidence.
 Only the current part set and last complete snapshot are retained.
 
-The private `lobby_wire` integration test builds 128 validated large-room summaries,
+The Rust `lobby_wire` integration test builds 128 validated large-room summaries,
 fails a whole-set enqueue against 31 acknowledgements without changing them, then
 drains real serialized queue frames. `frontend/src/types/lobby-wire.test.ts` runs
 that Rust producer and reconstructs the exact HTTP snapshot with the real assembler
 for ASCII, four-byte Unicode and escaped-control names in automatic/custom modes.
-This verifies the producer-consumer seam, not HTTP lobby endpoints or subscriptions.
+This verifies that the frontend can assemble the server's serialized parts.
+
+## Player views and settlement
 
 `NlheState::project_for` builds the NLHE allowlist before `nlhe::encode_view`
 adapts it into these existing DTO components. Only dealt recipients receive
@@ -80,6 +91,16 @@ their own cards; only the current actor receives legal actions. Undealt
 reservations receive neither. A contested terminal hand reveals all non-folded
 participants only after its five-card board is complete; a fold win never
 reveals the winner's cards to other recipients.
+
+`RoomSnapshot.blinds` is required and nullable: `null` without a hand, otherwise
+`{ small: SeatIndex, big: SeatIndex }`. These public physical seat indices come
+from the dealt hand's authoritative positions, including short all-in blinds;
+heads-up the button is the small blind. Each new hand supplies its own roles.
+
+`RoomSnapshot.potInventory` is required and nullable. A physical hand publishes
+the exact held chips, including unmatched contributions. It is null for numeric
+hands, before dealing, and after the matching settlement commits. Numeric pot
+layers still determine eligibility and award values.
 
 The engine retains a separate card-free `CommittedResult`, updated only by an
 exact successful `commit_outcome`. It survives the next hand's start and pending
@@ -98,15 +119,27 @@ integer range and above normal room buy-in limits. The `fixture-only` CSRF value
 and `fixture-only-password` strings are synthetic examples, never usable sessions
 or application credentials.
 
-## Identity HTTP Adapter
+## HTTP endpoints and authorization
 
-`api::router` exposes `GET /api/v1/session`, `POST /api/v1/auth/register`,
-`login`, `guest`, `logout`, `GET /api/v1/me/stats`, and `GET /api/v1/rooms`. Mutations use the
-corresponding generated `RestRequest` variant, exact configured Origin,
-`application/json` (optionally `; charset=utf-8`), the session cookie and
+Use these routes from `api::router` to manage sessions and discover tables.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/v1/session` | Read or establish a browser session. |
+| `POST /api/v1/auth/register` | Create an account and sign in. |
+| `POST /api/v1/auth/login` | Sign in to an existing account. |
+| `POST /api/v1/auth/guest` | Start a guest session. |
+| `POST /api/v1/auth/logout` | End the current identity session. |
+| `GET /api/v1/me/stats` | Read the signed-in account's saved statistics. |
+| `GET /api/v1/rooms` | Discover tables listed in the lobby. |
+
+Mutations use the corresponding generated `RestRequest` variant, the exact
+configured Origin, `application/json` (optionally `; charset=utf-8`), the session cookie and
 `X-CSRF-Token`. Bodies are limited to 16 KiB. Unknown fields, endpoint/variant
 mismatches, query parameters and duplicate sensitive headers are rejected.
 Responses are JSON with `Cache-Control: no-store`.
+
+### Room discovery and entry
 
 `ApiState::new(registry, policy)` reuses the registry's shared auth and database
 owners. Room discovery requires a live registered or guest session, not a seat.
@@ -123,8 +156,7 @@ or retained history; rooms are ordered by code. Each actor supplies its current
 serialized observation, not a simultaneous transaction across independent rooms.
 Room mutations are composed explicitly with
 `api::router(state.clone()).merge(api::room_mutations::router(state, rooms))`.
-Start `RoomRuntime::start(registry.clone())` once and retain its owner alongside
-`AuthRuntime`; shut rooms down before auth and DB. The mutation router exposes
+The mutation router exposes
 `POST /api/v1/rooms`, `/api/v1/rooms/join-by-code`, and `/api/v1/rooms/{id}/join`.
 All require a live registered/guest session and the existing constant-time CSRF
 policy. They return `joined_room` with the actual room and incarnation IDs,
@@ -138,7 +170,9 @@ conflicting Axum method fallbacks when merged. Compose the existing WS router
 with the same registry for live discovery; the HTTP routes themselves do not
 install subscriptions.
 
-After CSRF hello, `subscribe_lobby` delivers a fresh complete multipart
+## Lobby subscriptions
+
+On `/ws`, after the CSRF hello exchange, `subscribe_lobby` delivers a fresh complete multipart
 `lobby_snapshot`, followed by its accepted command result at that capture's
 revision. Repeated subscriptions keep their individual acknowledgements. Public
 creation, admission, actor-phase and retirement changes trigger complete
@@ -163,9 +197,10 @@ All lobby part sets use atomic bounded queue insertion behind existing critical
 FIFO entries. Queue overflow closes only the slow delivery. The producer owns
 no registry/room/subscriber cycle and is aborted when the registry broker drops.
 `lobby_live` exercises real HTTP+WS recovery, multipart pressure, idle authority
-and actor phases. Run `cargo run --locked --manifest-path backend/Cargo.toml
---example room_http_consumer` for a standalone merged HTTP+WS consumer with
-owned runtime shutdown. Parent task 19 still requires its final independent gate.
+and actor phases. The [room HTTP consumer](../../examples/room_http_consumer.rs)
+demonstrates the combined HTTP and WebSocket routers with owned runtime shutdown.
+
+## Session recovery and statistics
 
 Successful identity mutations return a `session` response with rotated cookie and CSRF,
 including logout, which returns a fresh bootstrap session. Seated source
@@ -181,26 +216,48 @@ lost, this establishes a new bootstrap; a registered account can log in again,
 whereas an orphaned guest has no recovery credential.
 
 Registered own-stat requests return exact decimal-string committed aggregates.
+`biggestWin` and `biggestLoss` are the largest positive and negative per-hand net
+changes, reported as magnitudes; either is zero when no such result exists.
 Authenticated guests receive HTTP 403 with `error.type` equal to
 `GUEST_STATS_UNAVAILABLE`, not zero saved history. Missing, bootstrap and expired
 sessions receive HTTP 401 `UNAUTHORIZED`. Guest identities/results are never
 persisted. Consumers derive ratios and display zero denominators as unavailable.
 
-Startup must retain the single shared `AuthRuntime`, use the same DB and policy
-for `ApiState`, serve with `into_make_service_with_connect_info::<SocketAddr>()`,
-and drain the owner on shutdown. Source-IP budgets use the transport peer,
-never forwarding headers. Explicit local HTTP startup must display
-`RequestPolicy::warning()`; public HTTPS uses the Secure `__Host-openholdem`
-cookie. The router does not infer transport mode from request headers.
+## Server integration
 
-## Production Wire Settings
+The [local launcher](../app/mod.rs) retains the shared `AuthRuntime` and starts
+`RoomRuntime::start_durable` with the SQLite writer. It supplies the same room
+service to the HTTP mutation router and `WsState::with_rooms`, then serves both
+with `into_make_service_with_connect_info::<SocketAddr>()`. On shutdown it
+stops the rooms before draining authentication, the HTTP server, and the writer.
+Source-IP budgets use the transport peer address. The launcher explicitly opts
+into loopback HTTP and displays `RequestPolicy::warning()`. The library's HTTPS
+policy uses the Secure `__Host-openholdem` cookie.
+
+## Room WebSocket commands
+
+### Sit out
+
+Authenticated room members may send the existing `set_sit_out` command with
+`sitOut: true` to exclude themselves from future hands, or `false` to become
+Ready again. Sitting in never grants chips; a zero stack remains ineligible.
+This changes no current dealt participation, turn ID or deadline, cards,
+commitments, pending outcome, seat lease or administrator. It is permitted during
+play and pending/failed settlement, but an accepted Close intent rejects it.
+A changed request publishes one metadata revision before its correlated Accepted;
+an identical request is Accepted at the unchanged revision without publication.
+Existing stale-revision action checks still apply after a metadata change.
+Permitted sole-admin settings replacement preserves the current sit-out choice,
+including choices accepted while custom preparation was running.
+
+### Update settings
 
 Compose `ws::handler::WsState::with_rooms(rooms.clone(), policy)` with the same
 `RoomService` supplied to the HTTP mutation router. It derives authentication
 and registry from that service. `WsState::new(auth, registry, policy)` remains a
 raw/generic-actor transport constructor: its `update_settings` is explicitly
-unsupported (`ILLEGAL_ACTION`). No client supplies a typed native actor handle.
-The native `RoomService::update_settings(actor, member, settings)` API is unchanged.
+unsupported (`ILLEGAL_ACTION`). The native Rust entry point is
+`RoomService::update_settings(actor, member, settings)`.
 
 Production `update_settings` shares HTTP's checked settings conversion. Numeric
 mode requires disabled visuals; custom mode preserves exact counts and fixed
@@ -234,7 +291,7 @@ command when its session remains valid. A reconnect reads the authoritative
 outcome, not a replay queue. Revocation/expiry before final execution prevents
 mutation and protected delivery. Runtime shutdown/Drop first closes admission,
 cancels gates and matching pending deliveries, and aborts actors. It then joins
-every owned CPU thread outside the ownership lock. Startup-owner shutdown/Drop
-may synchronously wait for finite CPU work; normal Close/read processing does
-not. Room/global permits remain held until the actual actor/worker work ends.
-This is not durable settlement draining or a DB durability guarantee.
+every owned CPU thread outside the ownership lock. Joining can block the
+runtime owner during shutdown or drop. Room and global permits remain held until
+the actors and workers finish. In durable mode, explicit shutdown then drains
+accepted settlement requests and reports unresolved writes.
